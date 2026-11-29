@@ -657,14 +657,22 @@ class FormatoValidationService {
       ? cec.secuencias
       : (Array.isArray(cec.detalles) ? cec.detalles : []);
 
+    const fmtCecLower = String(payload.formatoId || '').trim().toLowerCase();
+    const isDeltaCEC = fmtCecLower === 'dl-cec';
+    const noUnidadComb = String(cec.noUnidadCombustible || '').trim();
+    const noUnidadCoc = String(cec.noUnidadCocinas || '').trim();
+    const equipajeMostradorStr = String(cec.equipajeMostrador ?? '').trim();
+    const equipajePuertaStr = String(cec.equipajePuerta ?? '').trim();
+    const cargaEmbarqueDeltaStr = String(cec.cargaEmbarqueDelta ?? '').trim();
+
     const headerRules = [
       { field: 'fecha', label: 'Fecha', type: 'date', required: true },
       { field: 'horaInicio', label: 'Hora (Inicia Puesto)', type: 'time', required: true },
       { field: 'supervisor', label: 'Supervisor', type: 'string', required: true, maxLength: 150 },
       { field: 'agente', label: 'Agente de Seguridad', type: 'string', required: true, maxLength: 150 },
       { field: 'compartimientoNo', label: 'Compartimento No.', type: 'integer', required: true, min: 0 },
-      { field: 'compAbierto', label: 'Compartimento Abierto (Hora)', type: 'time', required: false },
-      { field: 'compCerrado', label: 'Compartimento Cerrado (Hora)', type: 'time', required: false },
+      { field: 'compAbierto', label: 'Compartimento Abierto (Hora)', type: 'time', required: isDeltaCEC },
+      { field: 'compCerrado', label: 'Compartimento Cerrado (Hora)', type: 'time', required: isDeltaCEC },
       { field: 'equipaje', label: 'Desembarque - Equipajes', type: 'integer', required: false, min: 0 },
       { field: 'carruajes', label: 'Desembarque - Carruajes', type: 'integer', required: false, min: 0 },
       { field: 'correos', label: 'Desembarque - Correos', type: 'integer', required: false, min: 0 },
@@ -688,8 +696,7 @@ class FormatoValidationService {
     const tiaPilotoCoc = String(cec.tiaPilotoCocinas || '').trim();
     const tiaAyudCoc = String(cec.tiaAyudanteCocinas || '').trim();
 
-    const fmtCecLower = String(payload.formatoId || '').trim().toLowerCase();
-    const isNumericTiaCEC = fmtCecLower === 'amx-cec' || fmtCecLower === 'ara-cec';
+    const isNumericTiaCEC = fmtCecLower === 'amx-cec' || fmtCecLower === 'ara-cec' || isDeltaCEC;
     if (isNumericTiaCEC) {
       headerRules.push(
         { field: 'tiaOirsa', label: 'TIA (OIRSA)', type: 'string', required: false, maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente valores numéricos (0-9).' },
@@ -697,6 +704,16 @@ class FormatoValidationService {
         { field: 'tiaAyudanteCombustible', label: 'TIA (Ayudante Combustible)', type: 'string', required: false, maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente valores numéricos (0-9).' },
         { field: 'tiaPilotoCocinas', label: 'TIA (Piloto Cocinas)', type: 'string', required: false, maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente valores numéricos (0-9).' },
         { field: 'tiaAyudanteCocinas', label: 'TIA (Ayudante Cocinas)', type: 'string', required: false, maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente valores numéricos (0-9).' }
+      );
+    }
+
+    if (isDeltaCEC) {
+      headerRules.push(
+        { field: 'noUnidadCombustible', label: 'No. Unidad (Combustible)', type: 'string', required: false, maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente valores numéricos (0-9).' },
+        { field: 'noUnidadCocinas', label: 'No. Unidad (Cocinas)', type: 'string', required: false, maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente valores numéricos (0-9).' },
+        { field: 'equipajeMostrador', label: 'Embarque - Equipaje Mostrador', type: 'integer', required: false, min: 0 },
+        { field: 'equipajePuerta', label: 'Embarque - Equipaje Por Puerta', type: 'integer', required: false, min: 0 },
+        { field: 'cargaEmbarqueDelta', label: 'Embarque - Carga', type: 'integer', required: false, min: 0 }
       );
     }
 
@@ -715,7 +732,6 @@ class FormatoValidationService {
       };
     });
 
-    const isDeltaCEC = String(payload.formatoId || '').trim().toLowerCase() === 'dl-cec';
     const tieneDesembarque =
       isDeltaCEC ||
       (parseInt(equipaje, 10) || 0) > 0 ||
@@ -746,7 +762,12 @@ class FormatoValidationService {
         tiaPilotoCombustible: tiaPilotoComb,
         tiaAyudanteCombustible: tiaAyudComb,
         tiaPilotoCocinas: tiaPilotoCoc,
-        tiaAyudanteCocinas: tiaAyudCoc
+        tiaAyudanteCocinas: tiaAyudCoc,
+        noUnidadCombustible: noUnidadComb,
+        noUnidadCocinas: noUnidadCoc,
+        equipajeMostrador: equipajeMostradorStr,
+        equipajePuerta: equipajePuertaStr,
+        cargaEmbarqueDelta: cargaEmbarqueDeltaStr
       },
       rows: filasSecuencias,
       headerRules,
@@ -1603,10 +1624,10 @@ class FormatoValidationService {
       { field: 'fecha', label: 'Fecha de Inspección', type: 'date', required: true },
       { field: 'horaInicio', label: 'Hora Inicio Puesto', type: 'time', required: true },
       { field: 'supervisorEmpleadoId', label: 'Supervisor de Turno', type: 'integer', required: true, min: 1 },
-      { field: 'pEquipajeRecibidoRX', label: 'Primer Equipaje Recibido en RX', type: 'time', required: true },
-      { field: 'pCarretaEnviada', label: 'Primera Carreta Enviada a Plataforma', type: 'time', required: true },
-      { field: 'uEquipajeRX', label: 'Último Equipaje Recibido en RX', type: 'time', required: true },
-      { field: 'uCarretaEnviada', label: 'Última Carreta Enviada a Plataforma', type: 'time', required: true },
+      { field: 'pEquipajeRecibidoRX', label: 'Primer Equipaje Recibido en RX', type: 'time', required: false },
+      { field: 'pCarretaEnviada', label: 'Primera Carreta Enviada a Plataforma', type: 'time', required: false },
+      { field: 'uEquipajeRX', label: 'Último Equipaje Recibido en RX', type: 'time', required: false },
+      { field: 'uCarretaEnviada', label: 'Última Carreta Enviada a Plataforma', type: 'time', required: false },
       { field: 'observaciones', label: 'Observaciones', type: 'string', required: false, maxLength: 2000 }
     ];
 
@@ -1640,7 +1661,7 @@ class FormatoValidationService {
       headerRules: [],
       rowRules: [
         { field: 'Nombre', label: 'Personal SAG - Nombre', type: 'string', required: true, maxLength: 150 },
-        { field: 'Id', label: 'Personal SAG - ID / TIA', type: 'string', required: true, maxLength: 50 }
+        { field: 'Id', label: 'Personal SAG - NO. ID / CARNÉ', type: 'string', required: true, maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente dígitos numéricos (0-9).' }
       ],
       minRows: 1,
       emptyRowsMessage: 'Debe registrar al menos un (1) integrante en la tabla de Personal SAG.'
@@ -1660,7 +1681,7 @@ class FormatoValidationService {
       headerRules: [],
       rowRules: [
         { field: 'EmpleadoId', label: 'Personal LAATS - Empleado', type: 'integer', required: true, min: 1 },
-        { field: 'Id', label: 'Personal LAATS - ID / TIA', type: 'string', required: true, maxLength: 50 }
+        { field: 'Id', label: 'Personal LAATS - NO. ID / CARNÉ', type: 'string', required: true, maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente dígitos numéricos (0-9).' }
       ],
       minRows: 1,
       emptyRowsMessage: 'Debe registrar al menos un (1) integrante en la tabla de Personal LAATS.'
@@ -1715,7 +1736,8 @@ class FormatoValidationService {
       { field: 'fecha', label: 'Fecha (Date)', type: 'date', required: true },
       { field: 'agenteSeguridad', label: 'Security Agent', type: 'string', required: true, maxLength: 150 },
       { field: 'agenteDelta', label: 'DL Agent', type: 'string', required: true, maxLength: 150 },
-      { field: 'agenteTIA', label: 'TIA Security / LD', type: 'string', required: true, maxLength: 100 }
+      { field: 'agenteTIA', label: 'TIA Security Agent', type: 'string', required: true, maxLength: 100, pattern: /^\d+$/, patternMessage: 'debe contener únicamente dígitos numéricos (0-9).' },
+      { field: 'tiaLD', label: 'TIA L.D.', type: 'string', required: false, maxLength: 100, pattern: /^\d+$/, patternMessage: 'debe contener únicamente dígitos numéricos (0-9).' }
     ];
 
     const rowRules = [
@@ -1739,7 +1761,8 @@ class FormatoValidationService {
         fecha: fechaIso,
         agenteSeguridad,
         agenteDelta,
-        agenteTIA
+        agenteTIA,
+        tiaLD
       },
       rows: filas,
       headerRules,
@@ -1943,6 +1966,8 @@ class FormatoValidationService {
     if (!ctx.valido) return ctx;
 
     const sel = payload.datos?.selPayload || payload.datos || {};
+    const aircraftArrivedTime = FormatoValidationService.normalizarHora(sel.aircraftArrivedTime);
+    const supervisorLoginIdStr = String(sel.supervisorLoginId ?? user?.loginId ?? '').trim();
     const horaCierreFila = FormatoValidationService.normalizarHora(sel.horaCierreFila);
     const cantidadPasajerosFila = String(sel.cantidadPasajerosFila ?? '0').trim() || '0';
     const horaChequeadoFila = FormatoValidationService.normalizarHora(sel.horaChequeadoFila);
@@ -1961,6 +1986,8 @@ class FormatoValidationService {
     const observaciones = String(sel.observaciones || '').trim();
 
     const headerRules = [
+      { field: 'aircraftArrivedTime', label: 'Arrival Time (TIME)', type: 'time', required: true },
+      { field: 'supervisorLoginId', label: 'Supervisor (SIGNATURE OF SUPERVISOR)', type: 'integer', required: true, min: 1 },
       { field: 'horaCierreFila', label: '1. Passenger Line Closed (Hora)', type: 'time', required: true },
       { field: 'cantidadPasajerosFila', label: '2. Number of Passengers in Line', type: 'integer', required: true, min: 0 },
       { field: 'horaChequeadoFila', label: '3. Last Passenger in Line Checked In', type: 'time', required: true },
@@ -1981,6 +2008,8 @@ class FormatoValidationService {
 
     const esq = FormatoValidationService.validarEsquemaFormato({
       headerData: {
+        aircraftArrivedTime,
+        supervisorLoginId: supervisorLoginIdStr,
         horaCierreFila,
         cantidadPasajerosFila,
         horaChequeadoFila,

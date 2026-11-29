@@ -3,6 +3,8 @@
  * Estándar LAATS — 100% compatible con Helmet CSP y validación estricta de 2 capas.
  */
 document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+
   const form = document.getElementById('formCapturaSEL');
   const stateEl = document.getElementById('selInitialStateJson');
   if (!form || !stateEl) return;
@@ -47,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   form.addEventListener('keydown', (e) => {
-    const isEnter = (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13)
+    const isEnter = (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13 || e.key === 'Next' || e.key === 'Go')
       && !e.isComposing && e.keyCode !== 229;
     if (!isEnter || e.target?.tagName !== 'INPUT') return;
     const inputs = Array.from(form.querySelectorAll('input.form-control:not([readonly]):not([disabled]):not([type="hidden"])'));
@@ -77,12 +79,18 @@ document.addEventListener('DOMContentLoaded', () => {
       ? (supOpt.getAttribute('data-usuario') || supOpt.textContent || '').trim()
       : '';
 
+    const remarksBase = val('selObservaciones');
+    const receiverName = val('selReceiverName');
+    const observacionesFinal = receiverName
+      ? `${remarksBase ? `${remarksBase} -- ` : ''}NAME AND SIGNATURE OF RECEIVER (OPTIONAL): ${receiverName}`
+      : remarksBase;
+
     return {
       fecha: val('selFecha').substring(0, 10),
       aircraftArrived: val('selAircraftArrived'),
       aircraftArrivedTime: val('selAircraftArrivedTime'),
       guard: val('selGuard'),
-      supervisorLoginId: supSelect?.value ? parseInt(supSelect.value, 10) : 1,
+      supervisorLoginId: supSelect?.value ? parseInt(supSelect.value, 10) : '',
       supervisorNombre,
       horaCierreFila: val('selHoraCierreFila'),
       cantidadPasajerosFila: val('selCantidadPasajerosFila'),
@@ -99,12 +107,15 @@ document.addEventListener('DOMContentLoaded', () => {
       horaPuertasCerradasCar: val('selHoraPuertasCerradasCar'),
       horaPuertasCerradasCab: val('selHoraPuertasCerradasCab'),
       horaInicioRodajeNave: val('selHoraInicioRodajeNave'),
-      observaciones: val('selObservaciones'),
+      observaciones: observacionesFinal,
+      receiverName,
       firmaSupervisor: (padSup && !padSup.isEmpty()) ? padSup.toDataURL() : ''
     };
   }
 
   const FIELD_MAP = {
+    aircraftArrivedTime: 'selAircraftArrivedTime',
+    supervisorLoginId: 'selSupervisor',
     horaCierreFila: 'selHoraCierreFila',
     cantidadPasajerosFila: 'selCantidadPasajerosFila',
     horaChequeadoFila: 'selHoraChequeadoFila',
@@ -124,22 +135,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function validarFrontend() {
     if (!Validator) return true;
+    const supEl = document.getElementById('selSupervisor');
     const headerRules = [
-      { field: 'horaCierreFila', label: '1. Passenger Line Closed', element: document.getElementById('selHoraCierreFila'), required: true, type: 'time' },
-      { field: 'cantidadPasajerosFila', label: '2. Number of Passengers in Line', element: document.getElementById('selCantidadPasajerosFila'), required: true, type: 'integer', min: 0 },
-      { field: 'horaChequeadoFila', label: '3. Last Passenger in Line Checked In', element: document.getElementById('selHoraChequeadoFila'), required: true, type: 'time' },
-      { field: 'primerEqRevisada', label: '4a. First Bags Sniffed / Screened', element: document.getElementById('selPrimerEqRevisada'), required: true, type: 'time' },
-      { field: 'ultimoEqRevisado', label: '4b. Last Bags Sniffed / Screened', element: document.getElementById('selUltimoEqRevisado'), required: true, type: 'time' },
-      { field: 'primerEqPuerta', label: '5a. First Bags Arrive at Gate', element: document.getElementById('selPrimerEqPuerta'), required: true, type: 'time' },
-      { field: 'ultimoEqPuerta', label: '5b. Last Bags Arrive at Gate', element: document.getElementById('selUltimoEqPuerta'), required: true, type: 'time' },
-      { field: 'cantidadPasajerosEmbarque', label: '6. Passengers Arrived at Boarding Gate', element: document.getElementById('selCantidadPasajerosEmbarque'), required: true, type: 'string', maxLength: 50 },
-      { field: 'horaInicioEmbarque', label: '7. Passengers Commence Boarding', element: document.getElementById('selHoraInicioEmbarque'), required: true, type: 'time' },
-      { field: 'horaUltimoAbandona', label: '8. Last Passenger Leaves Gate', element: document.getElementById('selHoraUltimoAbandona'), required: true, type: 'time' },
-      { field: 'horaDescargaEqCarga', label: '9. Unloading Baggage & Cargo Complete', element: document.getElementById('selHoraDescargaEqCarga'), required: true, type: 'time' },
-      { field: 'horaInicioEqCarga', label: '10. Baggage & Cargo Loading Begins', element: document.getElementById('selHoraInicioEqCarga'), required: true, type: 'time' },
-      { field: 'horaPuertasCerradasCar', label: '11. Aircraft Cargo Doors Closed', element: document.getElementById('selHoraPuertasCerradasCar'), required: true, type: 'time' },
-      { field: 'horaPuertasCerradasCab', label: '12. Aircraft Cabin Doors Closed', element: document.getElementById('selHoraPuertasCerradasCab'), required: true, type: 'time' },
-      { field: 'horaInicioRodajeNave', label: '13. Aircraft Begins Taxi', element: document.getElementById('selHoraInicioRodajeNave'), required: true, type: 'time' }
+      { field: 'aircraftArrivedTime', label: 'Arrival Time (TIME)', element: document.getElementById('selAircraftArrivedTime'), required: true, type: 'time' },
+      { field: 'horaCierreFila', label: '1. Passenger line closed', element: document.getElementById('selHoraCierreFila'), required: true, type: 'time' },
+      { field: 'cantidadPasajerosFila', label: '2. Number of passengers in line', element: document.getElementById('selCantidadPasajerosFila'), required: true, type: 'integer', min: 0 },
+      { field: 'horaChequeadoFila', label: '3. Last passenger in line checked in', element: document.getElementById('selHoraChequeadoFila'), required: true, type: 'time' },
+      { field: 'primerEqRevisada', label: '4a. First bags sniffed', element: document.getElementById('selPrimerEqRevisada'), required: true, type: 'time' },
+      { field: 'ultimoEqRevisado', label: '4b. Last bags sniffed', element: document.getElementById('selUltimoEqRevisado'), required: true, type: 'time' },
+      { field: 'primerEqPuerta', label: '5a. First bags arrive at gate', element: document.getElementById('selPrimerEqPuerta'), required: true, type: 'time' },
+      { field: 'ultimoEqPuerta', label: '5b. Last bags arrive at gate', element: document.getElementById('selUltimoEqPuerta'), required: true, type: 'time' },
+      { field: 'cantidadPasajerosEmbarque', label: '6. Passengers arrived at boarding gate', element: document.getElementById('selCantidadPasajerosEmbarque'), required: true, type: 'string', maxLength: 50 },
+      { field: 'horaInicioEmbarque', label: '7. Passengers commence boarding', element: document.getElementById('selHoraInicioEmbarque'), required: true, type: 'time' },
+      { field: 'horaUltimoAbandona', label: '8. Last passenger leaves gate', element: document.getElementById('selHoraUltimoAbandona'), required: true, type: 'time' },
+      { field: 'horaDescargaEqCarga', label: '9. Unloading baggage and cargo complete', element: document.getElementById('selHoraDescargaEqCarga'), required: true, type: 'time' },
+      { field: 'horaInicioEqCarga', label: '10. Baggage and cargo loading begins', element: document.getElementById('selHoraInicioEqCarga'), required: true, type: 'time' },
+      { field: 'horaPuertasCerradasCar', label: '11. Aircraft cargo doors closed', element: document.getElementById('selHoraPuertasCerradasCar'), required: true, type: 'time' },
+      { field: 'horaPuertasCerradasCab', label: '12. Aircraft cabin doors closed', element: document.getElementById('selHoraPuertasCerradasCab'), required: true, type: 'time' },
+      { field: 'horaInicioRodajeNave', label: '13. Aircraft begins taxi', element: document.getElementById('selHoraInicioRodajeNave'), required: true, type: 'time' },
+      { field: 'supervisorLoginId', label: 'Supervisor (SIGNATURE OF SUPERVISOR)', element: supEl, required: true, type: 'integer', min: 1 }
     ];
 
     const res = Validator.validateFluidGridFormat({
@@ -247,4 +261,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnVistaPreliminarSEL')?.addEventListener('click', () => enviarFormato(false));
   document.getElementById('btnGuardarDefinitivoSEL')?.addEventListener('click', () => enviarFormato(true));
+
+  window.SioOfflineManager?.registerStateAdapter?.('format:sel', {
+    capture: () => ({ receiverName: val('selReceiverName') }),
+    restore: () => {},
+    reset: () => {}
+  });
 });

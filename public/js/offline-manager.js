@@ -1530,6 +1530,165 @@
       };
     }
 
+    if (fmt === 'dl-rx') {
+      const rx = d.rxPayload || d;
+      const sagList = Array.isArray(rx.personalSAG) ? rx.personalSAG : [];
+      const laatsList = Array.isArray(rx.personalLaats) ? rx.personalLaats : [];
+      const buildPairRows = (list) => {
+        const rows = [];
+        for (let i = 0; i < Math.max(6, list.length); i++) {
+          const item = list[i] || {};
+          const has = Boolean(item.Nombre || item.Id);
+          rows.push(has
+            ? `<tr><td style='border: 1px solid #333333; padding: 6px 10px; font-size: 11px; font-weight: bold;'>${escapeHtml(item.Nombre || '')}</td><td style='border: 1px solid #333333; padding: 6px; font-size: 11px; text-align: center;'>${escapeHtml(item.Id || '')}</td></tr>`
+            : `<tr><td style='border: 1px solid #333333; padding: 6px 10px; height: 22px;'>&nbsp;</td><td style='border: 1px solid #333333; padding: 6px; height: 22px;'>&nbsp;</td></tr>`);
+        }
+        return rows.join('');
+      };
+      return {
+        ...baseVars,
+        HoraIniciaPuesto: extractHHMM(rx.horaInicio),
+        Supervisor: rx.supervisorNombre || baseVars.Supervisor || '',
+        Fecha: formatDDMMYYYY(rx.fecha || fechaBase),
+        Agente: rx.agente || user.usuario || '',
+        Vuelo: vueloNo,
+        PEquipajeRecibidoRX: extractHHMM(rx.pEquipajeRecibidoRX),
+        PCarretaEnviada: extractHHMM(rx.pCarretaEnviada),
+        UEquipajeRX: extractHHMM(rx.uEquipajeRX),
+        UCarretaEnviada: extractHHMM(rx.uCarretaEnviada),
+        TablaSAG_HTML: buildPairRows(sagList),
+        TablaLAATS_HTML: buildPairRows(laatsList),
+        Observaciones: rx.observaciones || 'N/A'
+      };
+    }
+
+    if (fmt === 'dl-cll') {
+      const cll = d.cllPayload || d;
+      const regs = Array.isArray(cll.registros) ? cll.registros : [];
+      let tablaHtml = '';
+      for (let i = 0; i < Math.max(21, regs.length); i++) {
+        const r = regs[i] || {};
+        tablaHtml += `<tr><td>${escapeHtml(r.Guia || '')}</td><td style='text-align: left; padding-left: 5px;'>${escapeHtml(r.Contenido || '')}</td><td>${r.Piezas ? escapeHtml(r.Piezas) : ''}</td><td>${escapeHtml(r.BIN || '')}</td></tr>`;
+      }
+      const agParts = String(cll.agenteDelta || '').split(',').map((s) => s.trim());
+      return {
+        ...baseVars,
+        Flight: vueloNo,
+        Date: formatDDMMYYYY(cll.fecha || fechaBase),
+        Station: cll.station || 'GUA',
+        TablaHTML: tablaHtml,
+        FirmaSecurity: cll.firmaSecurity || '',
+        SecurityAgent: cll.agenteSeguridad || user.usuario || '',
+        TiaSecurity: cll.tiaSecurity || cll.agenteTIA || '',
+        FirmaLD: cll.firmaLD || '',
+        AgenteLD: agParts[0] || '',
+        TiaLD: cll.tiaLD || agParts.slice(1).join(', ').trim() || ''
+      };
+    }
+
+    if (fmt === 'dl-sp') {
+      const sp = d.spPayload || d;
+      const regs = Array.isArray(sp.registros) ? sp.registros : [];
+      const selMap = { 1: 'R Random', 2: 'S Selected', 3: 'I Interview' };
+      let trR = 0, trS = 0, trI = 0;
+      let tablaPaxHtml = '';
+      for (let i = 0; i < Math.max(15, regs.length); i++) {
+        const r = regs[i] || {};
+        const has = Boolean(r.Apellido || r.Nombre || r.Asiento || r.NombreAgente);
+        const sid = parseInt(r.SeleccionSPId, 10) || 0;
+        if (has) {
+          if (sid === 1) trR++;
+          else if (sid === 2) trS++;
+          else if (sid === 3) trI++;
+        }
+        tablaPaxHtml += `<tr><td style='text-align:center;'>${i + 1}</td><td style='text-align:center;'>${has ? escapeHtml(r.Apellido || '') : '&nbsp;'}</td><td style='text-align:center;'>${has ? escapeHtml(r.Nombre || '') : '&nbsp;'}</td><td style='text-align:center;'>${has ? escapeHtml(selMap[sid] || '') : '&nbsp;'}</td><td style='text-align:center;'>${has ? escapeHtml(r.Asiento || '') : '&nbsp;'}</td><td style='text-align:center;'>${has ? escapeHtml(r.BCN ?? '') : '&nbsp;'}</td><td style='text-align:center;'>${has ? escapeHtml(r.NombreAgente || '') : '&nbsp;'}</td></tr>`;
+      }
+      return {
+        ...baseVars,
+        Date: formatDDMMYYYY(sp.fecha || fechaBase),
+        Flight: vueloNo,
+        TablaPaxHTML: tablaPaxHtml,
+        TotalRandom: trR,
+        TotalSelected: trS,
+        TotalInterview: trI,
+        TotalGeneral: trR + trS + trI,
+        NombreSupervisor: sp.supervisorNombre || baseVars.Supervisor || ''
+      };
+    }
+
+    if (fmt === 'dl-dal') {
+      const dal = d.dalPayload || d;
+      return {
+        ...baseVars,
+        Flight: vueloNo,
+        Route: dal.route || vuelo.Destino || 'ATL',
+        AC: matricula,
+        Date: formatDDMMYYYY(dal.fecha || fechaBase),
+        XRayYesNo: dal.revisadoXRay ? 'YES' : 'NO',
+        BagsSearched: dal.cantidadEqFisicos ?? 0,
+        Screener1: dal.screener1 || '',
+        Screener2: dal.screener2 || '',
+        Screener3: dal.screener3 || '',
+        Sup: dal.screenerSup || user.usuario || '',
+        GuardSig1: dal.guardSig1 || dal.nombreGuardia || '',
+        BagsLoggedYesNo: dal.bolsasIngresadas ? 'YES' : 'NO',
+        BagsUSEntry: dal.cantidadEq ?? 0,
+        GuardSig2: dal.nombreGuardia2 || '',
+        BagsEscortedSig: dal.bagsEscortedSig || dal.nombreGuardiaEscolta || '',
+        BagsLoadedForward: dal.cantidadEqGuardia ?? 0,
+        CargoLoadedForward: dal.cantidadMaletas ?? 0,
+        GuardSig3: dal.guardSig3 || dal.nombreGuardia3 || '',
+        CargoManifested: dal.cantidadPiezasManifiesto ?? 0,
+        CargoCheckedSig: dal.cargoCheckedSig || dal.nombreGuardia3 || '',
+        CargoEscortedBakSig: dal.cargoEscortedBakSig || dal.nombreAgentes || '',
+        CargoEscortedAircraftSig: dal.cargoEscortedAircraftSig || dal.nombreGuardiaEscolta || '',
+        ThroughPassengers: dal.cantidadPasajerosTransito ?? 0,
+        DepartingPassengers: dal.cantidadPasajerosSalientes ?? 0,
+        MissingPassengers: dal.missingCount ?? dal.pasajerosPerdieronVuelo ?? '0',
+        NamesMissingPassengers: dal.nombresPasajerosPerdieron || dal.pasajerosPerdieronVuelo || '0',
+        FreightAccepted: dal.cantidadPiezasAceptadas ?? 0,
+        FreightLoaded: dal.cantidadPiezasCargadas ?? 0,
+        BagsCheckedIn: dal.cantidadEqFacturados ?? 0,
+        BagsLoaded: dal.cantidadEqCargadas ?? 0,
+        BagsOffLoaded: dal.cantidadEqRetirados ?? 0,
+        MatchMissingYesNo: dal.eqCoincidePasajero ? 'YES' : 'NO',
+        GuardSupSig: dal.supervisorNombre || '',
+        FirmaGuardSup: dal.firmaGuardSup || '',
+        DLAgent: dal.nombreAgenteDelta || '',
+        FirmaDLAgent: dal.firmaDLAgent || ''
+      };
+    }
+
+    if (fmt === 'dl-sel') {
+      const sel = d.selPayload || d;
+      return {
+        ...baseVars,
+        Flight: vueloNo,
+        Date: formatDDMMYYYY(sel.fecha || fechaBase),
+        AircraftArrived: formatDDMMYYYY(sel.aircraftArrived || fechaBase),
+        Time: extractHHMM(sel.aircraftArrivedTime),
+        Guard: sel.guard || sel.supervisorNombre || user.usuario || '',
+        PassengerLineClosed: extractHHMM(sel.horaCierreFila),
+        NumPassengersInLine: sel.cantidadPasajerosFila ?? 0,
+        LastPassengerCheckedIn: extractHHMM(sel.horaChequeadoFila),
+        FirstBagsSniffed: extractHHMM(sel.primerEqRevisada),
+        LastBagsSniffed: extractHHMM(sel.ultimoEqRevisado),
+        FirstBagsArriveGate: extractHHMM(sel.primerEqPuerta),
+        LastBagsArriveGate: extractHHMM(sel.ultimoEqPuerta),
+        PassengersArrivedGate: sel.cantidadPasajerosEmbarque ?? '',
+        PassengersCommenceBoarding: extractHHMM(sel.horaInicioEmbarque),
+        LastPassengerLeavesGate: extractHHMM(sel.horaUltimoAbandona),
+        UnloadingComplete: extractHHMM(sel.horaDescargaEqCarga),
+        LoadingBegins: extractHHMM(sel.horaInicioEqCarga),
+        CargoDoorsClosed: extractHHMM(sel.horaPuertasCerradasCar),
+        CabinDoorsClosed: extractHHMM(sel.horaPuertasCerradasCab),
+        AircraftBeginsTaxi: extractHHMM(sel.horaInicioRodajeNave),
+        Comments: sel.observaciones || 'N/A',
+        SupervisorName: sel.supervisorNombre || '',
+        FirmaSupervisor: sel.firmaSupervisor || ''
+      };
+    }
+
     return {
       ...baseVars,
       Fecha: fechaBase,

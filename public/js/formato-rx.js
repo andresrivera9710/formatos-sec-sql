@@ -3,6 +3,8 @@
  * Estándar LAATS — 100% compatible con Helmet CSP y validación estricta de 2 capas.
  */
 document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+
   const form = document.getElementById('formCapturaRX');
   const stateEl = document.getElementById('rxInitialStateJson');
   if (!form || !stateEl) return;
@@ -83,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function isEnterKey(e) {
-    return (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13)
+    return (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13 || e.key === 'Next' || e.key === 'Go')
       && !e.isComposing
       && e.keyCode !== 229;
   }
@@ -132,10 +134,10 @@ document.addEventListener('DOMContentLoaded', () => {
           <span class="dl-num-badge"><span class="dl-mobile-prefix">SAG #</span>${idx + 1}</span>
         </td>
         <td class="dl-td-full" data-label="Nombre SAG *">
-          <input type="text" class="form-control er-cell-input" data-field="Nombre" maxlength="150" value="${escapeHtmlAttr(s.Nombre)}" placeholder="Nombre completo *">
+          <input type="text" class="form-control er-cell-input" data-field="Nombre" maxlength="150" value="${esc(s.Nombre)}" placeholder="Nombre completo *">
         </td>
-        <td class="dl-td-full" data-label="ID / TIA *">
-          <input type="text" class="form-control er-cell-input er-cell-center" data-field="Id" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="50" value="${escapeHtmlAttr(s.Id)}" placeholder="Solo números *">
+        <td class="dl-td-full" data-label="NO. ID / CARNÉ *">
+          <input type="text" class="form-control er-cell-input er-cell-center" data-field="Id" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="50" value="${esc(s.Id)}" placeholder="Solo números *">
         </td>
         <td class="dl-td-action" data-label="Acción">
           <button type="button" class="btn btn-danger dl-del-btn btn-rx-del-sag" data-idx="${idx}" title="Retirar">
@@ -147,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function buildLaatsOptions(selectedId) {
-    let html = '<option value="">-- Seleccione Agente --</option>';
+    let html = '<option value="">Seleccione el personal</option>';
     empleadosLaats.forEach((emp) => {
       const sel = String(emp.EmpleadoId) === String(selectedId) ? 'selected' : '';
       html += `<option value="${esc(emp.EmpleadoId)}" ${sel}>${esc(emp.Nombre)}</option>`;
@@ -176,8 +178,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <td class="dl-td-full" data-label="Agente LAATS *">
           <select class="form-control er-cell-input" data-field="EmpleadoId" data-no-searchable="true">${buildLaatsOptions(l.EmpleadoId)}</select>
         </td>
-        <td class="dl-td-full" data-label="ID / TIA *">
-          <input type="text" class="form-control er-cell-input er-cell-center" data-field="Id" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="50" value="${escapeHtmlAttr(l.Id)}" placeholder="Solo números *">
+        <td class="dl-td-full" data-label="NO. ID / CARNÉ *">
+          <input type="text" class="form-control er-cell-input er-cell-center" data-field="Id" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="50" value="${esc(l.Id)}" placeholder="Solo números *">
         </td>
         <td class="dl-td-action" data-label="Acción">
           <button type="button" class="btn btn-danger dl-del-btn btn-rx-del-laats" data-idx="${idx}" title="Retirar">
@@ -188,10 +190,6 @@ document.addEventListener('DOMContentLoaded', () => {
     `).join('');
   }
 
-  function escapeHtmlAttr(str) {
-    return esc(str);
-  }
-
   function agregarSag(lockedPos = null) {
     const nombre = String(inputSagNombre?.value || '').trim();
     const id = String(inputSagId?.value || '').trim();
@@ -199,11 +197,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const errs = [];
     if (!nombre) {
       Validator?.markElementInvalid(inputSagNombre);
-      errs.push({ label: 'Personal SAG - Nombre', message: 'El nombre es obligatorio.', element: inputSagNombre });
+      errs.push({ label: 'Personal SAG — NOMBRE COMPLETO', message: 'El nombre es obligatorio.', element: inputSagNombre });
     }
     if (!id) {
       Validator?.markElementInvalid(inputSagId);
-      errs.push({ label: 'Personal SAG - ID / TIA', message: 'El ID es obligatorio.', element: inputSagId });
+      errs.push({ label: 'Personal SAG — NO. ID / CARNÉ', message: 'El No. ID / TIA es obligatorio.', element: inputSagId });
+    } else if (!/^\d+$/.test(id)) {
+      Validator?.markElementInvalid(inputSagId);
+      errs.push({ label: 'Personal SAG — NO. ID / CARNÉ', message: 'El No. ID / TIA debe contener únicamente dígitos numéricos (0-9).', element: inputSagId });
     }
     if (errs.length > 0) {
       Validator?.notifyValidationErrors(errs, 'Datos Incompletos — Personal SAG');
@@ -226,11 +227,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const errs = [];
     if (empId <= 0) {
       Validator?.markElementInvalid(selectLaatsEmp);
-      errs.push({ label: 'Personal LAATS - Agente', message: 'Debe seleccionar un agente.', element: selectLaatsEmp });
+      errs.push({ label: 'Personal LAATS — NOMBRE COMPLETO', message: 'Debe seleccionar un agente.', element: selectLaatsEmp });
     }
     if (!id) {
       Validator?.markElementInvalid(inputLaatsId);
-      errs.push({ label: 'Personal LAATS - ID / TIA', message: 'El ID es obligatorio.', element: inputLaatsId });
+      errs.push({ label: 'Personal LAATS — NO. ID / CARNÉ', message: 'El No. ID / TIA es obligatorio.', element: inputLaatsId });
+    } else if (!/^\d+$/.test(id)) {
+      Validator?.markElementInvalid(inputLaatsId);
+      errs.push({ label: 'Personal LAATS — NO. ID / CARNÉ', message: 'El No. ID / TIA debe contener únicamente dígitos numéricos (0-9).', element: inputLaatsId });
     }
     if (errs.length > 0) {
       Validator?.notifyValidationErrors(errs, 'Datos Incompletos — Personal LAATS');
@@ -245,6 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
         Id: id
       });
       selectLaatsEmp.value = '';
+      window.SioSearchableSelect?.getInstance?.(selectLaatsEmp)?.syncFromSelect?.();
       selectLaatsEmp.dispatchEvent(new Event('change', { bubbles: true }));
       inputLaatsId.value = '';
       renderTablaLaats();
@@ -253,7 +258,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }, lockedPos);
   }
 
-  document.getElementById('btnAgregarSagRX')?.addEventListener('click', () => agregarSag());
+  document.getElementById('btnAgregarSagRX')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    agregarSag({ x: window.scrollX, y: window.scrollY });
+  });
 
   inputSagNombre?.addEventListener('keydown', (e) => {
     if (!isEnterKey(e)) return;
@@ -279,7 +287,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  document.getElementById('btnAgregarLaatsRX')?.addEventListener('click', () => agregarLaats());
+  document.getElementById('btnAgregarLaatsRX')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    agregarLaats({ x: window.scrollX, y: window.scrollY });
+  });
 
   inputLaatsId?.addEventListener('keydown', (e) => {
     if (!isEnterKey(e)) return;
@@ -394,19 +405,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const resSag = Validator.validateFluidGridFormat({
       root: form,
       headerRules: [
-        { field: 'fecha', label: 'Fecha', element: inputFecha, required: true, type: 'date' },
-        { field: 'horaInicio', label: 'Hora Inicia Puesto', element: inputHoraInicio, required: true, type: 'time' },
-        { field: 'supervisorEmpleadoId', label: 'Supervisor de Turno', element: selectSupervisor, required: true, type: 'integer', min: 1 },
-        { field: 'pEquipajeRecibidoRX', label: 'Primer Equipaje Recibido en RX', element: inputPEq, required: true, type: 'time' },
-        { field: 'pCarretaEnviada', label: 'Primera Carreta Enviada', element: inputPCar, required: true, type: 'time' },
-        { field: 'uEquipajeRX', label: 'Último Equipaje Recibido en RX', element: inputUEq, required: true, type: 'time' },
-        { field: 'uCarretaEnviada', label: 'Última Carreta Enviada', element: inputUCar, required: true, type: 'time' }
+        { field: 'fecha', label: 'FECHA', element: inputFecha, required: true, type: 'date' },
+        { field: 'horaInicio', label: 'HORA (INICIA PUESTO)', element: inputHoraInicio, required: true, type: 'time' },
+        { field: 'supervisorEmpleadoId', label: 'SUPERVISOR LAATS', element: selectSupervisor, required: true, type: 'integer', min: 1 },
+        { field: 'pEquipajeRecibidoRX', label: 'PRIMER EQUIPAJE RECIBIDO EN RAYOS X', element: inputPEq, required: false, type: 'time' },
+        { field: 'pCarretaEnviada', label: 'PRIMER CARRETA ENVIADA A PLATAFORMA', element: inputPCar, required: false, type: 'time' },
+        { field: 'uEquipajeRX', label: 'ÚLTIMO EQUIPAJE EN RAYOS X', element: inputUEq, required: false, type: 'time' },
+        { field: 'uCarretaEnviada', label: 'ÚLTIMA CARRETA ENVIADA A PLATAFORMA', element: inputUCar, required: false, type: 'time' }
       ],
       gridContainer: document.getElementById('rxSagWrapper'),
       rowElements: sagRows,
       rowRules: [
-        { field: 'Nombre', label: 'Personal SAG - Nombre', required: true, type: 'string', maxLength: 150 },
-        { field: 'Id', label: 'Personal SAG - ID / TIA', required: true, type: 'string', maxLength: 50 }
+        { field: 'Nombre', label: 'Personal SAG — NOMBRE', required: true, type: 'string', maxLength: 150 },
+        { field: 'Id', label: 'Personal SAG — NO. ID / CARNÉ', required: true, type: 'string', maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente dígitos numéricos (0-9).' }
       ],
       minRows: 1,
       emptyRowsMessage: 'Debe registrar al menos un (1) integrante en Personal SAG antes de guardar.',
@@ -430,8 +441,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     } else {
       const laatsRules = [
-        { field: 'EmpleadoId', label: 'Personal LAATS - Agente', required: true, type: 'integer', min: 1 },
-        { field: 'Id', label: 'Personal LAATS - ID / TIA', required: true, type: 'string', maxLength: 50 }
+        { field: 'EmpleadoId', label: 'Personal LAATS — NOMBRE', required: true, type: 'integer', min: 1 },
+        { field: 'Id', label: 'Personal LAATS — NO. ID / CARNÉ', required: true, type: 'string', maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente dígitos numéricos (0-9).' }
       ];
       laatsRows.forEach((tr, idx) => {
         laatsRules.forEach((rule) => {

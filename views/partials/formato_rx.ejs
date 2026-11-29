@@ -29,8 +29,8 @@
   const agenteActual = (user && (user.usuario || user.nombreCompleto)) ? String(user.usuario || user.nombreCompleto).trim() : '';
 
   const laatsCatalogo = (empleados && empleados.length > 0)
-    ? empleados.map(e => ({ EmpleadoId: e.EmpleadoId, Nombre: e.Nombre, Codigo: e.Codigo || '', Puesto: e.Puesto || '' }))
-    : (supervisores || []).map(s => ({ EmpleadoId: s.EmpleadoId, Nombre: s.Usuario, Codigo: s.Codigo || '', Puesto: s.PuestoEmpleado || s.Puesto || '' }));
+    ? empleados.filter(e => e && !e.EstaBaja).map(e => ({ EmpleadoId: e.EmpleadoId, Nombre: e.Nombre, Codigo: e.Codigo || '', Puesto: e.Puesto || '' }))
+    : (supervisores || []).filter(s => s && !s.EstaBaja).map(s => ({ EmpleadoId: s.EmpleadoId, Nombre: s.Usuario, Codigo: s.Codigo || '', Puesto: s.PuestoEmpleado || s.Puesto || '' }));
 
   const initialRxPayload = {
     formatoId: formato.id,
@@ -57,11 +57,11 @@
   <input type="hidden" id="rxItinerarioId" value="<%= vuelo.itinerarioId %>">
   <input type="hidden" id="rxEncabezadoId" value="<%= encabezadoId || '' %>">
 
-  <!-- 1. APERTURA / ENCABEZADO (Orden 1:1 scrDELTA.pa.yaml) -->
+  <!-- 1. APERTURA DE PUESTO Y VUELO (1:1 ControlDeEquipajeEnRayosXDL_1 — scrDELTA.pa.yaml) -->
   <div class="card">
     <div class="card-header sio-card-header-flex">
       <h3 class="cp-section-title">
-        <i class="fas fa-x-ray"></i> Control de Equipaje en Rayos X — DELTA (<%= vuelo.novuelo || '--' %>)
+        <i class="fas fa-x-ray"></i> 1. Apertura de Puesto y Vuelo — Control de Equipaje en Rayos X (<%= vuelo.novuelo || '--' %>)
       </h3>
       <div class="sio-card-header-meta">
         <% if (!esNuevo && encabezadoId) { %>
@@ -77,7 +77,7 @@
 
     <div class="sio-grid-auto">
       <div class="form-group">
-        <label for="rxHoraInicio"><i class="far fa-clock"></i> Hora Inicia Puesto <span class="sio-required-star">*</span></label>
+        <label for="rxHoraInicio"><i class="far fa-clock"></i> HORA (INICIA PUESTO) <span class="sio-required-star">*</span></label>
         <div class="cp-time-row">
           <input type="time" id="rxHoraInicio" class="form-control" value="<%= horaInicioVal %>" required>
           <button type="button" class="cp-clock-btn" data-rx-clock="rxHoraInicio" title="Capturar hora actual">
@@ -87,20 +87,20 @@
       </div>
 
       <div class="form-group">
-        <label for="rxFecha"><i class="far fa-calendar-alt"></i> Fecha <i class="fas fa-lock input-lock-icon" title="Fecha vinculada al itinerario (Solo lectura)"></i></label>
+        <label for="rxFecha"><i class="far fa-calendar-alt"></i> FECHA <i class="fas fa-lock input-lock-icon" title="Fecha vinculada al itinerario (Solo lectura)"></i></label>
         <input type="date" id="rxFecha" class="form-control input-locked" value="<%= fechaVal %>" readonly tabindex="-1" required>
       </div>
 
       <div class="form-group">
-        <label for="rxNoVuelo"><i class="fas fa-plane"></i> Vuelo <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
+        <label for="rxNoVuelo"><i class="fas fa-plane"></i> VUELO <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
         <input type="text" id="rxNoVuelo" class="form-control input-locked" value="<%= vuelo.novuelo || '--' %>" readonly tabindex="-1">
       </div>
 
       <div class="form-group">
-        <label for="rxSupervisor"><i class="fas fa-user-tie"></i> Supervisor (LoginSEC) <span class="sio-required-star">*</span></label>
-        <select id="rxSupervisor" class="form-control" required data-search-placeholder="Buscar supervisor por nombre, código o puesto...">
-          <option value="">-- Seleccione Supervisor --</option>
-          <% (supervisores || []).forEach(sup => { %>
+        <label for="rxSupervisor"><i class="fas fa-user-tie"></i> SUPERVISOR LAATS <span class="sio-required-star">*</span></label>
+        <select id="rxSupervisor" class="form-control" required data-searchable="true" data-placeholder="Seleccione el Supervisor" data-search-placeholder="Buscar supervisor por nombre, código o puesto...">
+          <option value="">Seleccione el Supervisor</option>
+          <% (supervisores || []).filter(s => s && !s.EstaBaja).forEach(sup => { %>
             <option
               value="<%= sup.EmpleadoId %>"
               data-nombre="<%= sup.Usuario %>"
@@ -114,54 +114,54 @@
       </div>
 
       <div class="form-group">
-        <label for="rxAgente"><i class="fas fa-user-shield"></i> Agente <i class="fas fa-lock input-lock-icon" title="Agente autenticado en sesión (Solo lectura)"></i></label>
+        <label for="rxAgente"><i class="fas fa-user-shield"></i> AGENTE LAATS <i class="fas fa-lock input-lock-icon" title="Agente autenticado en sesión (Solo lectura)"></i></label>
         <input type="text" id="rxAgente" class="form-control input-locked" value="<%= agenteActual %>" readonly tabindex="-1">
       </div>
     </div>
   </div>
 
-  <!-- 2. INICIO DE OPERACIÓN EN MÁQUINA RX (Orden 1:1 Power Apps) -->
+  <!-- 2. INICIO DE OPERACIÓN (Opcional igual que Power Apps btnCrearFormato_DL_RX.DisplayMode) -->
   <div class="card">
     <div class="card-header">
-      <h3 class="cp-section-title"><i class="fas fa-stopwatch"></i> Inicio de Operación en Rayos X</h3>
+      <h3 class="cp-section-title"><i class="fas fa-stopwatch"></i> 2. Inicio de Operación</h3>
     </div>
 
     <div class="sio-grid-auto-lg">
       <div class="form-group">
-        <label for="rxPEquipajeRecibidoRX">Primer Equipaje Recibido en RX <span class="sio-required-star">*</span></label>
+        <label for="rxPEquipajeRecibidoRX">PRIMER EQUIPAJE RECIBIDO EN RAYOS X</label>
         <div class="cp-time-row">
-          <input type="time" id="rxPEquipajeRecibidoRX" class="form-control" value="<%= pEqRecVal %>" required>
+          <input type="time" id="rxPEquipajeRecibidoRX" class="form-control" value="<%= pEqRecVal %>">
           <button type="button" class="cp-clock-btn" data-rx-clock="rxPEquipajeRecibidoRX"><i class="far fa-clock"></i> Ahora</button>
         </div>
       </div>
 
       <div class="form-group">
-        <label for="rxPCarretaEnviada">Primera Carreta Enviada a Plataforma <span class="sio-required-star">*</span></label>
+        <label for="rxPCarretaEnviada">PRIMER CARRETA ENVIADA A PLATAFORMA</label>
         <div class="cp-time-row">
-          <input type="time" id="rxPCarretaEnviada" class="form-control" value="<%= pCarEnvVal %>" required>
+          <input type="time" id="rxPCarretaEnviada" class="form-control" value="<%= pCarEnvVal %>">
           <button type="button" class="cp-clock-btn" data-rx-clock="rxPCarretaEnviada"><i class="far fa-clock"></i> Ahora</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 3. CUADRÍCULAS PARALELAS: PERSONAL SAG Y PERSONAL LAATS -->
+  <!-- 3 & 4. PERSONAL SAG ASIGNADO Y PERSONAL LAATS ASIGNADO (Tablas paralelas, inicio 100% vacío) -->
   <div class="sio-grid-split">
-    <!-- PERSONAL SAG -->
+    <!-- 3. PERSONAL SAG ASIGNADO -->
     <div class="card sio-card-accent">
       <div class="card-header sio-card-header-flex">
-        <h3 class="cp-section-title"><i class="fas fa-user-check"></i> Personal SAG <span class="sio-required-star">*</span></h3>
+        <h3 class="cp-section-title"><i class="fas fa-user-check"></i> 3. Personal SAG Asignado <span class="sio-required-star">*</span></h3>
         <span class="badge badge-brand" id="rxTotalSagBadge"><%= personalSAG.length %></span>
       </div>
 
       <div class="dl-capture-inline">
         <div class="form-group">
-          <label for="rxInputSagNombre">Nombre SAG <span class="sio-required-star">*</span></label>
-          <input type="text" id="rxInputSagNombre" class="form-control" maxlength="150" placeholder="Nombre completo" autocomplete="off" enterkeyhint="next">
+          <label for="rxInputSagNombre">NOMBRE COMPLETO <span class="sio-required-star">*</span></label>
+          <input type="text" id="rxInputSagNombre" class="form-control" maxlength="150" placeholder="Ingrese el nombre completo" autocomplete="off" enterkeyhint="next">
         </div>
         <div class="form-group">
-          <label for="rxInputSagId">ID / TIA <span class="sio-required-star">*</span></label>
-          <input type="text" id="rxInputSagId" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="50" placeholder="Solo números" autocomplete="off" enterkeyhint="done">
+          <label for="rxInputSagId">NO. ID / CARNÉ <span class="sio-required-star">*</span></label>
+          <input type="text" id="rxInputSagId" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="50" placeholder="Ingrese el No. de TIA" autocomplete="off" enterkeyhint="done">
         </div>
         <button type="button" id="btnAgregarSagRX" class="btn btn-primary sio-btn-bar">
           <i class="fas fa-plus"></i> Agregar
@@ -174,7 +174,7 @@
             <tr>
               <th class="dl-th-num">NO.</th>
               <th>NOMBRE <span class="er-req-star">*</span></th>
-              <th class="dl-th-id">ID / TIA <span class="er-req-star">*</span></th>
+              <th class="dl-th-id">NO. ID / CARNÉ <span class="er-req-star">*</span></th>
               <th class="dl-th-action">ACCIÓN</th>
             </tr>
           </thead>
@@ -188,26 +188,26 @@
       </div>
     </div>
 
-    <!-- PERSONAL LAATS -->
+    <!-- 4. PERSONAL LAATS ASIGNADO -->
     <div class="card sio-card-accent">
       <div class="card-header sio-card-header-flex">
-        <h3 class="cp-section-title"><i class="fas fa-id-card"></i> Personal LAATS <span class="sio-required-star">*</span></h3>
+        <h3 class="cp-section-title"><i class="fas fa-id-card"></i> 4. Personal LAATS Asignado <span class="sio-required-star">*</span></h3>
         <span class="badge badge-brand" id="rxTotalLaatsBadge"><%= personalLaats.length %></span>
       </div>
 
       <div class="dl-capture-inline">
         <div class="form-group">
-          <label for="rxInputLaatsEmpleado">Agente LAATS <span class="sio-required-star">*</span></label>
-          <select id="rxInputLaatsEmpleado" class="form-control" data-search-placeholder="Buscar agente LAATS por nombre o código...">
-            <option value="">-- Seleccione Agente --</option>
+          <label for="rxInputLaatsEmpleado">NOMBRE COMPLETO <span class="sio-required-star">*</span></label>
+          <select id="rxInputLaatsEmpleado" class="form-control" data-searchable="true" data-placeholder="Seleccione el personal" data-search-placeholder="Buscar agente LAATS por nombre o código...">
+            <option value="">Seleccione el personal</option>
             <% laatsCatalogo.forEach(emp => { %>
               <option value="<%= emp.EmpleadoId %>" data-nombre="<%= emp.Nombre %>" data-code="<%= emp.Codigo %>" data-puesto="<%= emp.Puesto %>"><%= emp.Nombre %></option>
             <% }) %>
           </select>
         </div>
         <div class="form-group">
-          <label for="rxInputLaatsId">ID / TIA <span class="sio-required-star">*</span></label>
-          <input type="text" id="rxInputLaatsId" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="50" placeholder="Solo números" autocomplete="off" enterkeyhint="done">
+          <label for="rxInputLaatsId">NO. ID / CARNÉ <span class="sio-required-star">*</span></label>
+          <input type="text" id="rxInputLaatsId" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="50" placeholder="Ingrese el No. de TIA" autocomplete="off" enterkeyhint="done">
         </div>
         <button type="button" id="btnAgregarLaatsRX" class="btn btn-primary sio-btn-bar">
           <i class="fas fa-plus"></i> Agregar
@@ -220,7 +220,7 @@
             <tr>
               <th class="dl-th-num">NO.</th>
               <th>NOMBRE <span class="er-req-star">*</span></th>
-              <th class="dl-th-id">ID / TIA <span class="er-req-star">*</span></th>
+              <th class="dl-th-id">NO. ID / CARNÉ <span class="er-req-star">*</span></th>
               <th class="dl-th-action">ACCIÓN</th>
             </tr>
           </thead>
@@ -235,48 +235,48 @@
     </div>
   </div>
 
-  <!-- 4. FIN DE OPERACIÓN EN MÁQUINA RX (Orden 1:1 Power Apps) -->
+  <!-- 5. FIN DE OPERACIÓN (CIERRE) -->
   <div class="card">
     <div class="card-header">
-      <h3 class="cp-section-title"><i class="fas fa-flag-checkered"></i> Cierre de Operación en Rayos X</h3>
+      <h3 class="cp-section-title"><i class="fas fa-flag-checkered"></i> 5. Fin de Operación (Cierre)</h3>
     </div>
 
     <div class="sio-grid-auto-lg">
       <div class="form-group">
-        <label for="rxUEquipajeRX">Último Equipaje Recibido en RX <span class="sio-required-star">*</span></label>
+        <label for="rxUEquipajeRX">ÚLTIMO EQUIPAJE EN RAYOS X</label>
         <div class="cp-time-row">
-          <input type="time" id="rxUEquipajeRX" class="form-control" value="<%= uEqRecVal %>" required>
+          <input type="time" id="rxUEquipajeRX" class="form-control" value="<%= uEqRecVal %>">
           <button type="button" class="cp-clock-btn" data-rx-clock="rxUEquipajeRX"><i class="far fa-clock"></i> Ahora</button>
         </div>
       </div>
 
       <div class="form-group">
-        <label for="rxUCarretaEnviada">Última Carreta Enviada a Plataforma <span class="sio-required-star">*</span></label>
+        <label for="rxUCarretaEnviada">ÚLTIMA CARRETA ENVIADA A PLATAFORMA</label>
         <div class="cp-time-row">
-          <input type="time" id="rxUCarretaEnviada" class="form-control" value="<%= uCarEnvVal %>" required>
+          <input type="time" id="rxUCarretaEnviada" class="form-control" value="<%= uCarEnvVal %>">
           <button type="button" class="cp-clock-btn" data-rx-clock="rxUCarretaEnviada"><i class="far fa-clock"></i> Ahora</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 5. OBSERVACIONES -->
+  <!-- 6. OBSERVACIONES GENERALES -->
   <div class="card">
     <div class="card-header">
-      <h3 class="cp-section-title"><i class="fas fa-comment-dots"></i> Observaciones</h3>
+      <h3 class="cp-section-title"><i class="fas fa-comment-dots"></i> 6. Observaciones Generales</h3>
     </div>
     <div class="form-group">
-      <textarea id="rxObservaciones" class="form-control" rows="3" maxlength="2000" placeholder="(Opcional) Ingrese observaciones relevantes de la revisión en Rayos X..."><%= obsVal %></textarea>
+      <textarea id="rxObservaciones" class="form-control" rows="3" maxlength="2000" placeholder="Escriba aquí las observaciones finales del servicio de rayos X..."><%= obsVal %></textarea>
     </div>
   </div>
 
-  <!-- 6. ACCIONES -->
+  <!-- 7. ACCIONES -->
   <div class="sio-bottom-actions">
     <button type="button" id="btnVistaPreliminarRX" class="btn btn-secondary sio-btn-action">
       <i class="fas fa-eye"></i> Vista Preliminar (Formato Oficial <%= vuelo.operador %>)
     </button>
     <button type="button" id="btnGuardarDefinitivoRX" class="btn btn-primary sio-btn-action-primary">
-      <i class="fas fa-save"></i> <%= esNuevo ? 'Guardar Formato Definitivo' : 'Actualizar Formato Definitivo' %>
+      <i class="fas fa-save"></i> <%= esNuevo ? 'Crear Formato' : 'Actualizar Formato' %>
     </button>
   </div>
 </form>

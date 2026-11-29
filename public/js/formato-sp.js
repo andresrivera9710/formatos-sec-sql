@@ -3,6 +3,8 @@
  * Estándar LAATS — 100% compatible con Helmet CSP y validación estricta de 2 capas.
  */
 document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+
   const form = document.getElementById('formCapturaSP');
   const stateEl = document.getElementById('spInitialStateJson');
   if (!form || !stateEl) return;
@@ -35,6 +37,8 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 3, label: 'I Interview', code: 'I' }
   ];
 
+  const usuariosSECList = Array.isArray(initialState.usuariosSEC) ? initialState.usuariosSEC : [];
+
   const normalizeSpRegistros = (list) => (Array.isArray(list) ? list : []).map((r, idx) => ({
     No: idx + 1,
     DetalleSPId: parseInt(r.DetalleSPId, 10) || 0,
@@ -58,6 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputAsiento = document.getElementById('spInputAsiento');
   const inputBCN = document.getElementById('spInputBCN');
   const inputScreener = document.getElementById('spInputScreener');
+  const inputBuscar = document.getElementById('spBuscarPasajero');
   const tbody = document.getElementById('spTbodyRegistros');
 
   const badgeR = document.getElementById('spTotalRandomBadge');
@@ -70,7 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function isEnterKey(e) {
-    return (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13)
+    return (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13 || e.key === 'Next' || e.key === 'Go')
       && !e.isComposing
       && e.keyCode !== 229;
   }
@@ -121,6 +126,40 @@ document.addEventListener('DOMContentLoaded', () => {
     }).join('');
   }
 
+  function buildScreenerOptions(selectedVal) {
+    const curr = String(selectedVal || '').trim();
+    const opts = ['<option value="">Seleccione el agente</option>'];
+    let matched = false;
+    usuariosSECList.forEach((u) => {
+      const val = String(u.usuario || '').trim();
+      if (!val) return;
+      const isSel = curr !== '' && val.toUpperCase() === curr.toUpperCase();
+      if (isSel) matched = true;
+      opts.push(`<option value="${esc(val)}"${isSel ? ' selected' : ''}>${esc(val)}</option>`);
+    });
+    if (curr !== '' && !matched) {
+      opts.push(`<option value="${esc(curr)}" selected>${esc(curr)}</option>`);
+    }
+    return opts.join('');
+  }
+
+  function filtrarTablaDOM(termino = '') {
+    const q = String(termino || '').trim().toLowerCase();
+    if (!tbody) return;
+    tbody.querySelectorAll('tr[data-row-index]').forEach((tr) => {
+      if (!q) {
+        tr.classList.remove('er-row-hidden');
+        return;
+      }
+      const idx = parseInt(tr.dataset.rowIndex, 10);
+      const r = registros[idx];
+      if (!r) return;
+      const selObj = SELECTION_OPTIONS.find((o) => String(o.id) === String(r.SeleccionSPId));
+      const haystack = [r.Apellido, r.Nombre, selObj?.label || '', r.Asiento, r.BCN, r.NombreAgente].join(' ').toLowerCase();
+      tr.classList.toggle('er-row-hidden', !haystack.includes(q));
+    });
+  }
+
   function renderTabla() {
     actualizarTotales();
     if (!tbody) return;
@@ -155,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <input type="number" class="form-control er-cell-input er-cell-center" data-field="BCN" min="0" step="1" inputmode="numeric" value="${esc(r.BCN)}" placeholder="BCN *">
         </td>
         <td class="dl-td-full" data-label="Screener Name *">
-          <input type="text" class="form-control er-cell-input" data-field="NombreAgente" maxlength="150" value="${esc(r.NombreAgente)}" placeholder="Screener *">
+          <select class="form-control er-cell-input" data-field="NombreAgente" data-no-searchable="true">${buildScreenerOptions(r.NombreAgente)}</select>
         </td>
         <td class="dl-td-action" data-label="Acción">
           <button type="button" class="btn btn-danger dl-del-btn btn-sp-del" data-idx="${idx}" title="Retirar">
@@ -164,17 +203,21 @@ document.addEventListener('DOMContentLoaded', () => {
         </td>
       </tr>
     `).join('');
+
+    if (inputBuscar && inputBuscar.value.trim() !== '') {
+      filtrarTablaDOM(inputBuscar.value);
+    }
   }
 
   function agregarRegistroSP(lockedPos = null) {
     Validator?.clearValidationErrors(form);
     const rules = [
-      { field: 'Apellido', label: 'Last Name (Apellido)', el: inputApellido, required: true, type: 'string', maxLength: 150 },
-      { field: 'Nombre', label: 'First Name (Nombre)', el: inputNombre, required: true, type: 'string', maxLength: 150 },
-      { field: 'SeleccionSPId', label: 'Selection', el: selectSeleccion, required: true, type: 'integer', min: 1, max: 3 },
-      { field: 'Asiento', label: 'Seat No.', el: inputAsiento, required: true, type: 'string', maxLength: 20 },
+      { field: 'Apellido', label: 'APELLIDO', el: inputApellido, required: true, type: 'string', maxLength: 150 },
+      { field: 'Nombre', label: 'NOMBRE', el: inputNombre, required: true, type: 'string', maxLength: 150 },
+      { field: 'SeleccionSPId', label: 'SELECTION', el: selectSeleccion, required: true, type: 'integer', min: 1, max: 3 },
+      { field: 'Asiento', label: 'SEAT No', el: inputAsiento, required: true, type: 'string', maxLength: 20 },
       { field: 'BCN', label: 'BCN', el: inputBCN, required: true, type: 'integer', min: 0 },
-      { field: 'NombreAgente', label: 'Screener Name', el: inputScreener, required: true, type: 'string', maxLength: 150 }
+      { field: 'NombreAgente', label: 'SCREENER NAME', el: inputScreener, required: true, type: 'string', maxLength: 150 }
     ];
     const errs = [];
     rules.forEach((rule) => {
@@ -213,13 +256,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }, lockedPos);
   }
 
-  document.getElementById('btnAgregarRegistroSP')?.addEventListener('click', () => agregarRegistroSP());
+  document.getElementById('btnAgregarRegistroSP')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    agregarRegistroSP({ x: window.scrollX, y: window.scrollY });
+  });
 
   const spQuickChain = [
     [inputApellido, inputNombre],
     [inputNombre, inputAsiento],
-    [inputAsiento, inputBCN],
-    [inputBCN, inputScreener]
+    [inputAsiento, inputBCN]
   ];
   spQuickChain.forEach(([curr, next]) => {
     curr?.addEventListener('keydown', (e) => {
@@ -231,12 +276,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  inputScreener?.addEventListener('keydown', (e) => {
+  inputBCN?.addEventListener('keydown', (e) => {
     if (!isEnterKey(e)) return;
     const lockedPos = { x: window.scrollX, y: window.scrollY };
     e.preventDefault();
     e.stopPropagation();
-    agregarRegistroSP(lockedPos);
+    if (inputScreener && String(inputScreener.value || '').trim() !== '') {
+      agregarRegistroSP(lockedPos);
+    } else {
+      const comboInst = window.SioSearchableSelect?.getInstance?.(inputScreener);
+      runWithLockedScroll(() => focusNoScroll(comboInst?.trigger || inputScreener), lockedPos);
+    }
+  });
+
+  inputBuscar?.addEventListener('input', () => filtrarTablaDOM(inputBuscar.value));
+  document.getElementById('btnLimpiarBusquedaSP')?.addEventListener('click', () => {
+    if (inputBuscar) {
+      inputBuscar.value = '';
+      filtrarTablaDOM('');
+      focusNoScroll(inputBuscar);
+    }
   });
 
   document.getElementById('btnAgregarFilaVaciaSP')?.addEventListener('click', () => {
@@ -272,9 +331,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!tr) return;
     const idx = parseInt(tr.dataset.rowIndex, 10);
     const field = e.target.getAttribute('data-field');
-    if (registros[idx] && field === 'SeleccionSPId') {
-      registros[idx].SeleccionSPId = e.target.value;
-      actualizarTotales();
+    if (registros[idx] && field) {
+      registros[idx][field] = e.target.value;
+      if (field === 'SeleccionSPId') actualizarTotales();
       notifyOfflineChange();
     }
   });
@@ -324,22 +383,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function validarFrontend() {
     if (!Validator) return true;
+    if (inputBuscar && inputBuscar.value.trim() !== '') {
+      inputBuscar.value = '';
+      filtrarTablaDOM('');
+    }
     const rowElements = Array.from(tbody?.querySelectorAll('tr[data-row-index]') || []);
     const res = Validator.validateFluidGridFormat({
       root: form,
       headerRules: [
-        { field: 'fecha', label: 'Fecha (Date)', element: inputFecha, required: true, type: 'date' },
-        { field: 'supervisorLoginId', label: 'Supervisor', element: selectSupervisor, required: true, type: 'integer', min: 1 }
+        { field: 'fecha', label: 'DATE', element: inputFecha, required: true, type: 'date' },
+        { field: 'supervisorLoginId', label: 'SUPERVISOR LAATS', element: selectSupervisor, required: true, type: 'integer', min: 1 }
       ],
       gridContainer: document.getElementById('spGridWrapper'),
       rowElements,
       rowRules: [
-        { field: 'Apellido', label: 'Last Name (Apellido)', required: true, type: 'string', maxLength: 150 },
-        { field: 'Nombre', label: 'First Name (Nombre)', required: true, type: 'string', maxLength: 150 },
-        { field: 'SeleccionSPId', label: 'Selection', required: true, type: 'integer', min: 1, max: 3 },
-        { field: 'Asiento', label: 'Seat No.', required: true, type: 'string', maxLength: 20 },
+        { field: 'Apellido', label: 'APELLIDO', required: true, type: 'string', maxLength: 150 },
+        { field: 'Nombre', label: 'NOMBRE', required: true, type: 'string', maxLength: 150 },
+        { field: 'SeleccionSPId', label: 'SELECTION', required: true, type: 'integer', min: 1, max: 3 },
+        { field: 'Asiento', label: 'SEAT No', required: true, type: 'string', maxLength: 20 },
         { field: 'BCN', label: 'BCN', required: true, type: 'integer', min: 0 },
-        { field: 'NombreAgente', label: 'Screener Name', required: true, type: 'string', maxLength: 150 }
+        { field: 'NombreAgente', label: 'SCREENER NAME', required: true, type: 'string', maxLength: 150 }
       ],
       minRows: 1,
       emptyRowsMessage: 'Debe registrar al menos un (1) pasajero seleccionado antes de guardar.',

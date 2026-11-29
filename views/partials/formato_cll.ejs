@@ -38,7 +38,7 @@
   <input type="hidden" id="cllItinerarioId" value="<%= vuelo.itinerarioId %>">
   <input type="hidden" id="cllEncabezadoId" value="<%= encabezadoId || '' %>">
 
-  <!-- 1. ENCABEZADO CARGO LOADING LOG -->
+  <!-- 1. ENCABEZADO CARGO LOADING LOG (1:1 CargoLoadingLOGD — DATE, STATION, FLIGHT) -->
   <div class="card">
     <div class="card-header sio-card-header-flex">
       <h3 class="cp-section-title">
@@ -58,23 +58,23 @@
 
     <div class="sio-grid-auto">
       <div class="form-group">
-        <label for="cllFlight"><i class="fas fa-plane"></i> Flight # <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
-        <input type="text" id="cllFlight" class="form-control input-locked" value="<%= vuelo.novuelo || '--' %>" readonly tabindex="-1">
-      </div>
-
-      <div class="form-group">
-        <label for="cllFecha"><i class="far fa-calendar-alt"></i> Date <i class="fas fa-lock input-lock-icon" title="Fecha vinculada al itinerario (Solo lectura)"></i></label>
+        <label for="cllFecha"><i class="far fa-calendar-alt"></i> DATE: <i class="fas fa-lock input-lock-icon" title="Fecha vinculada al itinerario (Solo lectura)"></i></label>
         <input type="date" id="cllFecha" class="form-control input-locked" value="<%= fechaVal %>" readonly tabindex="-1" required>
       </div>
 
       <div class="form-group">
-        <label for="cllStation"><i class="fas fa-map-marker-alt"></i> Station <i class="fas fa-lock input-lock-icon" title="Estación GUA (Solo lectura)"></i></label>
+        <label for="cllStation"><i class="fas fa-map-marker-alt"></i> STATION: <i class="fas fa-lock input-lock-icon" title="Estación GUA (Solo lectura)"></i></label>
         <input type="text" id="cllStation" class="form-control input-locked" maxlength="10" value="GUA" readonly tabindex="-1">
+      </div>
+
+      <div class="form-group">
+        <label for="cllFlight"><i class="fas fa-plane"></i> FLIGHT: <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
+        <input type="text" id="cllFlight" class="form-control input-locked" value="<%= vuelo.novuelo || '--' %>" readonly tabindex="-1">
       </div>
     </div>
   </div>
 
-  <!-- 2. PANEL DE CAPTURA RÁPIDA DE GUÍA AÉREA -->
+  <!-- 2. PANEL DE CAPTURA RÁPIDA DE GUÍA AÉREA (1:1 Power Apps Y:525..1116) -->
   <div class="card sio-card-accent">
     <div class="card-header sio-card-header-flex">
       <h3 class="cp-section-title"><i class="fas fa-boxes"></i> Agregar Guía Aérea (Airway Bill)</h3>
@@ -83,20 +83,20 @@
 
     <div class="sio-grid-auto">
       <div class="form-group">
-        <label for="cllInputGuia">Airway Bill # (Guía) <span class="sio-required-star">*</span></label>
-        <input type="text" id="cllInputGuia" class="form-control" maxlength="100" placeholder="Ej: 006-12345678" autocomplete="off" enterkeyhint="next">
+        <label for="cllInputGuia">AIRWAY BILL #: <span class="sio-required-star">*</span></label>
+        <input type="text" id="cllInputGuia" class="form-control" maxlength="100" placeholder="Ingrese el No. de Guía" autocomplete="off" enterkeyhint="next">
       </div>
       <div class="form-group sio-grid-span-2">
-        <label for="cllInputContenido">Contents (Contenido) <span class="sio-required-star">*</span></label>
-        <input type="text" id="cllInputContenido" class="form-control" maxlength="200" placeholder="Ej: TEXTILES / GENERAL CARGO" autocomplete="off" enterkeyhint="next">
+        <label for="cllInputContenido">CONTENTS: <span class="sio-required-star">*</span></label>
+        <textarea id="cllInputContenido" class="form-control" rows="2" maxlength="200" placeholder="Indique el contenido de la carga" autocomplete="off" enterkeyhint="next"></textarea>
       </div>
       <div class="form-group">
-        <label for="cllInputPiezas"># Pieces (Piezas) <span class="sio-required-star">*</span></label>
-        <input type="number" id="cllInputPiezas" class="form-control" min="1" step="1" inputmode="numeric" placeholder="Ej: 12" enterkeyhint="next">
+        <label for="cllInputPiezas"># PIECES: <span class="sio-required-star">*</span></label>
+        <input type="number" id="cllInputPiezas" class="form-control" min="1" step="1" inputmode="numeric" data-numeric-only="true" placeholder="Ingrese el No. de Piezas" enterkeyhint="next">
       </div>
       <div class="form-group">
-        <label for="cllInputBIN">Loaded BIN # <span class="sio-required-star">*</span></label>
-        <input type="text" id="cllInputBIN" class="form-control" maxlength="50" placeholder="Ej: BIN 1 / FWD" autocomplete="off" enterkeyhint="done">
+        <label for="cllInputBIN">LOADED BIN #: <span class="sio-required-star">*</span></label>
+        <input type="text" id="cllInputBIN" class="form-control" maxlength="50" placeholder="Ingrese el No. de BIN" autocomplete="off" enterkeyhint="done">
       </div>
     </div>
 
@@ -105,12 +105,12 @@
         <i class="fas fa-table"></i> + Insertar Fila en Blanco
       </button>
       <button type="button" id="btnAgregarRegistroCLL" class="btn btn-primary">
-        <i class="fas fa-plus-circle"></i> Agregar Guía a Cuadrícula
+        <i class="fas fa-plus-circle"></i> AGREGAR
       </button>
     </div>
   </div>
 
-  <!-- 3. CUADRÍCULA FLUIDA -->
+  <!-- 3. CUADRÍCULA FLUIDA + BUSCADOR (1:1 Gallery1_4) -->
   <div class="card" id="cllCardCuadricula">
     <div class="card-header sio-card-header-flex">
       <h3 class="cp-section-title"><i class="fas fa-list-ol"></i> Guías de Carga Registradas</h3>
@@ -118,6 +118,16 @@
         <span class="er-total-counter-badge">Guías: <strong id="cllTotalGuiasBadge"><%= detalles.length %></strong></span>
         <span class="er-total-counter-badge">Total Piezas: <strong id="cllTotalPiezasBadge">0</strong></span>
       </div>
+    </div>
+
+    <div class="sio-search-inline sio-mb-14">
+      <div class="sio-search-input-wrap">
+        <i class="fas fa-search sio-search-icon"></i>
+        <input type="search" id="cllBuscarGuia" class="form-control sio-search-input-sm" placeholder="Buscar por guía, contenido, piezas o BIN...">
+      </div>
+      <button type="button" id="btnLimpiarBusquedaCLL" class="btn btn-secondary sio-btn-sm" title="Reiniciar búsqueda">
+        <i class="fas fa-sync-alt"></i>
+      </button>
     </div>
 
     <div class="er-fluid-grid-wrapper dl-grid-wrapper" id="cllGridWrapper">
@@ -137,35 +147,11 @@
     </div>
   </div>
 
-  <!-- 4. RESPONSABLES Y FIRMAS DIGITALES (Orden 1:1 Power Apps: cada responsable junto a su firma) -->
+  <!-- 4. RESPONSABLES Y FIRMAS DIGITALES -->
   <div class="sio-grid-split">
     <div class="card">
       <div class="card-header sio-card-header-flex">
-        <h3 class="cp-section-title"><i class="fas fa-user-shield"></i> Security Agent &amp; Signature</h3>
-        <button type="button" id="btnLimpiarFirmaSecCLL" class="btn btn-secondary sio-btn-xs">
-          <i class="fas fa-eraser"></i> Limpiar
-        </button>
-      </div>
-
-      <div class="sio-grid-auto sio-mb-14">
-        <div class="form-group">
-          <label for="cllAgenteSeguridad">Security Agent <i class="fas fa-lock input-lock-icon" title="Agente autenticado en sesión (Solo lectura)"></i></label>
-          <input type="text" id="cllAgenteSeguridad" class="form-control input-locked" maxlength="150" value="<%= agenteSegVal %>" readonly tabindex="-1" required>
-        </div>
-        <div class="form-group">
-          <label for="cllAgenteTIA">TIA # (Security) <span class="sio-required-star">*</span></label>
-          <input type="text" id="cllAgenteTIA" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="100" value="<%= agenteTiaVal %>" placeholder="Ej: 12345" required>
-        </div>
-      </div>
-
-      <div class="signature-box" id="cllSigBoxSec">
-        <canvas id="cllCanvasFirmaSecurity"></canvas>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header sio-card-header-flex">
-        <h3 class="cp-section-title"><i class="fas fa-user-tie"></i> DL Load / Ramp Agent &amp; Signature</h3>
+        <h3 class="cp-section-title"><i class="fas fa-user-tie"></i> Agente de DELTA (L.D.) &amp; FIRMA L.D.</h3>
         <button type="button" id="btnLimpiarFirmaLdCLL" class="btn btn-secondary sio-btn-xs">
           <i class="fas fa-eraser"></i> Limpiar
         </button>
@@ -173,17 +159,41 @@
 
       <div class="sio-grid-auto sio-mb-14">
         <div class="form-group">
-          <label for="cllAgenteDelta">DL Load / Ramp Agent <span class="sio-required-star">*</span></label>
-          <input type="text" id="cllAgenteDelta" class="form-control" maxlength="150" value="<%= agenteDeltaVal %>" placeholder="Nombre representante DL" required>
+          <label for="cllAgenteDelta">Agente de DELTA (L.D.) <span class="sio-required-star">*</span></label>
+          <input type="text" id="cllAgenteDelta" class="form-control" maxlength="150" value="<%= agenteDeltaVal %>" placeholder="Ingrese el nombre del Agente" required>
         </div>
         <div class="form-group">
-          <label for="cllTiaLD">TIA # (DL Agent)</label>
-          <input type="text" id="cllTiaLD" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="100" value="<%= tiaLdVal %>" placeholder="TIA # agente DL">
+          <label for="cllTiaLD">TIA L.D.</label>
+          <input type="text" id="cllTiaLD" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="100" value="<%= tiaLdVal %>" placeholder="Ingrese el numero de TIA">
         </div>
       </div>
 
       <div class="signature-box" id="cllSigBoxLd">
         <canvas id="cllCanvasFirmaLD"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header sio-card-header-flex">
+        <h3 class="cp-section-title"><i class="fas fa-user-shield"></i> SECURITY AGENT &amp; FIRMA</h3>
+        <button type="button" id="btnLimpiarFirmaSecCLL" class="btn btn-secondary sio-btn-xs">
+          <i class="fas fa-eraser"></i> Limpiar
+        </button>
+      </div>
+
+      <div class="sio-grid-auto sio-mb-14">
+        <div class="form-group">
+          <label for="cllAgenteSeguridad">SECURITY AGENT: <i class="fas fa-lock input-lock-icon" title="Agente autenticado en sesión (Solo lectura)"></i></label>
+          <input type="text" id="cllAgenteSeguridad" class="form-control input-locked" maxlength="150" value="<%= agenteSegVal %>" readonly tabindex="-1" required>
+        </div>
+        <div class="form-group">
+          <label for="cllAgenteTIA">TIA SECURITY AGENT: <span class="sio-required-star">*</span></label>
+          <input type="text" id="cllAgenteTIA" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="100" value="<%= agenteTiaVal %>" placeholder="Ingrese el numero de TIA" required>
+        </div>
+      </div>
+
+      <div class="signature-box" id="cllSigBoxSec">
+        <canvas id="cllCanvasFirmaSecurity"></canvas>
       </div>
     </div>
   </div>
@@ -194,7 +204,7 @@
       <i class="fas fa-eye"></i> Vista Preliminar (Formato Oficial <%= vuelo.operador %>)
     </button>
     <button type="button" id="btnGuardarDefinitivoCLL" class="btn btn-primary sio-btn-action-primary">
-      <i class="fas fa-save"></i> <%= esNuevo ? 'Guardar Formato Definitivo' : 'Actualizar Formato Definitivo' %>
+      <i class="fas fa-save"></i> <%= esNuevo ? 'Crear Formato' : 'Actualizar Formato' %>
     </button>
   </div>
 </form>

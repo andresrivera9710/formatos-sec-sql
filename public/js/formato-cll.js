@@ -3,6 +3,8 @@
  * Estándar LAATS — 100% compatible con Helmet CSP y validación estricta de 2 capas.
  */
 document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+
   const form = document.getElementById('formCapturaCLL');
   const stateEl = document.getElementById('cllInitialStateJson');
   if (!form || !stateEl) return;
@@ -52,6 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputContenido = document.getElementById('cllInputContenido');
   const inputPiezas = document.getElementById('cllInputPiezas');
   const inputBIN = document.getElementById('cllInputBIN');
+  const inputBuscar = document.getElementById('cllBuscarGuia');
   const tbody = document.getElementById('cllTbodyRegistros');
   const badgeGuias = document.getElementById('cllTotalGuiasBadge');
   const badgePiezas = document.getElementById('cllTotalPiezasBadge');
@@ -61,7 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function isEnterKey(e) {
-    return (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13)
+    return (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13 || e.key === 'Next' || e.key === 'Go')
       && !e.isComposing
       && e.keyCode !== 229;
   }
@@ -102,6 +105,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (badgePiezas) badgePiezas.textContent = String(sumPiezas);
   }
 
+  function filtrarTablaDOM(termino = '') {
+    const q = String(termino || '').trim().toLowerCase();
+    if (!tbody) return;
+    tbody.querySelectorAll('tr[data-row-index]').forEach((tr) => {
+      if (!q) {
+        tr.classList.remove('er-row-hidden');
+        return;
+      }
+      const idx = parseInt(tr.dataset.rowIndex, 10);
+      const r = registros[idx];
+      if (!r) return;
+      const haystack = [r.Guia, r.Contenido, r.Piezas, r.BIN].join(' ').toLowerCase();
+      tr.classList.toggle('er-row-hidden', !haystack.includes(q));
+    });
+  }
+
   function renderTabla() {
     actualizarContadores();
     if (!tbody) return;
@@ -139,15 +158,19 @@ document.addEventListener('DOMContentLoaded', () => {
         </td>
       </tr>
     `).join('');
+
+    if (inputBuscar && inputBuscar.value.trim() !== '') {
+      filtrarTablaDOM(inputBuscar.value);
+    }
   }
 
   function agregarRegistroCLL(lockedPos = null) {
     Validator?.clearValidationErrors(form);
     const rules = [
-      { field: 'Guia', label: 'Airway Bill #', el: inputGuia, required: true, type: 'string', maxLength: 100 },
-      { field: 'Contenido', label: 'Contents', el: inputContenido, required: true, type: 'string', maxLength: 200 },
-      { field: 'Piezas', label: '# Pieces', el: inputPiezas, required: true, type: 'integer', min: 1 },
-      { field: 'BIN', label: 'Loaded BIN #', el: inputBIN, required: true, type: 'string', maxLength: 50 }
+      { field: 'Guia', label: 'AIRWAY BILL #', el: inputGuia, required: true, type: 'string', maxLength: 100 },
+      { field: 'Contenido', label: 'CONTENTS', el: inputContenido, required: true, type: 'string', maxLength: 200 },
+      { field: 'Piezas', label: '# PIECES', el: inputPiezas, required: true, type: 'integer', min: 1 },
+      { field: 'BIN', label: 'LOADED BIN #', el: inputBIN, required: true, type: 'string', maxLength: 50 }
     ];
     const errs = [];
     rules.forEach((rule) => {
@@ -182,7 +205,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }, lockedPos);
   }
 
-  document.getElementById('btnAgregarRegistroCLL')?.addEventListener('click', () => agregarRegistroCLL());
+  document.getElementById('btnAgregarRegistroCLL')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    agregarRegistroCLL({ x: window.scrollX, y: window.scrollY });
+  });
 
   [
     [inputGuia, inputContenido],
@@ -191,6 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ].forEach(([curr, next]) => {
     curr?.addEventListener('keydown', (e) => {
       if (!isEnterKey(e)) return;
+      if (curr.tagName === 'TEXTAREA' && e.shiftKey) return;
       const lockedPos = { x: window.scrollX, y: window.scrollY };
       e.preventDefault();
       e.stopPropagation();
@@ -204,6 +231,15 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     e.stopPropagation();
     agregarRegistroCLL(lockedPos);
+  });
+
+  inputBuscar?.addEventListener('input', () => filtrarTablaDOM(inputBuscar.value));
+  document.getElementById('btnLimpiarBusquedaCLL')?.addEventListener('click', () => {
+    if (inputBuscar) {
+      inputBuscar.value = '';
+      filtrarTablaDOM('');
+      focusNoScroll(inputBuscar);
+    }
   });
 
   document.getElementById('btnAgregarFilaVaciaCLL')?.addEventListener('click', () => {
@@ -254,7 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
       agenteDelta: agenteDeltaPersist,
       agenteTIA: tiaSec,
       tiaSecurity: tiaSec,
-      tiaLD: tiaLd || tiaSec,
+      tiaLD: tiaLd,
       firmaSecurity: (padSec && !padSec.isEmpty()) ? padSec.toDataURL() : '',
       firmaLD: (padLd && !padLd.isEmpty()) ? padLd.toDataURL() : '',
       registros: registros.map((r) => ({
@@ -269,22 +305,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function validarFrontend() {
     if (!Validator) return true;
+    if (inputBuscar && inputBuscar.value.trim() !== '') {
+      inputBuscar.value = '';
+      filtrarTablaDOM('');
+    }
     const rowElements = Array.from(tbody?.querySelectorAll('tr[data-row-index]') || []);
     const res = Validator.validateFluidGridFormat({
       root: form,
       headerRules: [
-        { field: 'fecha', label: 'Fecha (Date)', element: inputFecha, required: true, type: 'date' },
-        { field: 'agenteSeguridad', label: 'Security Agent', element: inputAgSeg, required: true, type: 'string', maxLength: 150 },
-        { field: 'agenteDelta', label: 'DL Load / Ramp Agent', element: inputAgDelta, required: true, type: 'string', maxLength: 150 },
-        { field: 'agenteTIA', label: 'TIA # (Security)', element: inputAgTIA, required: true, type: 'string', maxLength: 100 }
+        { field: 'fecha', label: 'DATE', element: inputFecha, required: true, type: 'date' },
+        { field: 'agenteSeguridad', label: 'SECURITY AGENT', element: inputAgSeg, required: true, type: 'string', maxLength: 150 },
+        { field: 'agenteDelta', label: 'Agente de DELTA (L.D.)', element: inputAgDelta, required: true, type: 'string', maxLength: 150 },
+        { field: 'agenteTIA', label: 'TIA SECURITY AGENT', element: inputAgTIA, required: true, type: 'string', maxLength: 100, pattern: /^\d+$/, patternMessage: 'debe contener únicamente dígitos numéricos (0-9).' },
+        { field: 'tiaLD', label: 'TIA L.D.', element: inputTiaLD, required: false, type: 'string', maxLength: 100, pattern: /^\d+$/, patternMessage: 'debe contener únicamente dígitos numéricos (0-9).' }
       ],
       gridContainer: document.getElementById('cllGridWrapper'),
       rowElements,
       rowRules: [
-        { field: 'Guia', label: 'Airway Bill #', required: true, type: 'string', maxLength: 100 },
-        { field: 'Contenido', label: 'Contents', required: true, type: 'string', maxLength: 200 },
-        { field: 'Piezas', label: '# Pieces', required: true, type: 'integer', min: 1 },
-        { field: 'BIN', label: 'Loaded BIN #', required: true, type: 'string', maxLength: 50 }
+        { field: 'Guia', label: 'AIRWAY BILL #', required: true, type: 'string', maxLength: 100 },
+        { field: 'Contenido', label: 'CONTENTS', required: true, type: 'string', maxLength: 200 },
+        { field: 'Piezas', label: '# PIECES', required: true, type: 'integer', min: 1 },
+        { field: 'BIN', label: 'LOADED BIN #', required: true, type: 'string', maxLength: 50 }
       ],
       minRows: 1,
       emptyRowsMessage: 'Debe registrar al menos una (1) guía de carga en Cargo Loading Log antes de guardar.',
@@ -340,7 +381,8 @@ document.addEventListener('DOMContentLoaded', () => {
               fecha: inputFecha,
               agenteSeguridad: inputAgSeg,
               agenteDelta: inputAgDelta,
-              agenteTIA: inputAgTIA
+              agenteTIA: inputAgTIA,
+              tiaLD: inputTiaLD
             },
             gridContainer: document.getElementById('cllGridWrapper')
           });

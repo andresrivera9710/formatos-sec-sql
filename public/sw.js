@@ -10,8 +10,8 @@
 
 'use strict';
 
-const STATIC_CACHE = 'sio-laats-static-v18';
-const PAGES_CACHE = 'sio-laats-pages-v18';
+const STATIC_CACHE = 'sio-laats-static-v20';
+const PAGES_CACHE = 'sio-laats-pages-v20';
 const PREVIEW_CACHE = 'sio-offline-previews-v1';
 
 const CORE_ASSETS = [
@@ -34,8 +34,10 @@ const CORE_ASSETS = [
   '/js/formato-cp.js',
   '/js/formato-ciec.js',
   '/js/formato-er.js',
+  '/js/formato-dl-er.js',
   '/js/formato-eb.js',
   '/js/formato-cec.js',
+  '/js/formato-dl-cec.js',
   '/js/formato-mecd.js',
   '/js/formato-po.js',
   '/js/formato-cfr.js',

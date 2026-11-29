@@ -123,15 +123,8 @@ class OperacionesController {
         });
       }
 
-      // Validación aerolíneas Delta/Avianca (exigen matrícula)
-      const opNombre = (vuelo.operador || '').toUpperCase();
-      if ((opNombre.includes('DELTA') || opNombre.includes('AVIANCA')) && (!vuelo.Matricula || vuelo.Matricula.trim() === '')) {
-        return res.status(400).json({
-          success: false,
-          message: `Para operaciones de ${vuelo.operador} es obligatorio que el itinerario posea matrícula asignada.`
-        });
-      }
-
+      // Operaciones sin matrícula (PENDIENTE) pueden abrirse y guardarse en Azure SQL e IndexedDB;
+      // SharePointSyncQueueService difiere automáticamente la subida del .html hasta asignar matrícula.
       req.session.vueloSeleccionado = vuelo;
 
       if (SharePointSyncQueueService.tieneMatriculaValida(vuelo) && vuelo.itinerarioId) {

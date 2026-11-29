@@ -393,9 +393,14 @@ class FormatosService {
         'DetalleCECDespId'
       );
 
+      const embarqueDelta = (formatoId === 'dl-cec' && encIdNum)
+        ? await FormatosModel.obtenerEmbarqueDelta(encIdNum).catch(() => null)
+        : null;
+
       cecState = {
         complemento,
-        detalles
+        detalles,
+        embarqueDelta
       };
     }
 
@@ -695,8 +700,14 @@ class FormatosService {
         CreadoPor: firstRow.CreadoPor
       } : null;
 
+      let detalleSourceRows = rawRows.filter(d => d && (d.DetalleSPId || d.Apellido || d.Nombre));
+      const targetSpEncId = parseInt(encabezado?.EncabezadoSPId || encIdNum, 10) || 0;
+      if (detalleSourceRows.length === 0 && targetSpEncId > 0) {
+        detalleSourceRows = await FormatosModel.obtenerDetallesSP(targetSpEncId).catch(() => []);
+      }
+
       const selLabels = { 1: 'R Random', 2: 'S Selected', 3: 'I Interview' };
-      const detalles = rawRows
+      const detalles = detalleSourceRows
         .filter(d => d && (d.DetalleSPId || d.Apellido || d.Nombre))
         .map((d, idx) => {
           const selId = parseInt(d.SeleccionSPId, 10) || 1;

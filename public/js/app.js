@@ -553,17 +553,6 @@ function renderizarTarjetas(lista = []) {
 async function seleccionarOperacion(vuelo) {
   if (_selectingOperation) return;
 
-  const opNombre = (vuelo.operador || '').toUpperCase();
-  if ((opNombre.includes('DELTA') || opNombre.includes('AVIANCA')) && (!vuelo.Matricula || String(vuelo.Matricula).trim() === '')) {
-    Swal.fire({
-      icon: 'error',
-      title: 'Matrícula Obligatoria',
-      text: `Para operaciones de ${vuelo.operador} debe ingresar la matrícula y datos necesarios antes de generar los reportes de seguridad.`,
-      confirmButtonColor: '#275B88'
-    });
-    return;
-  }
-
   _selectingOperation = true;
   const navMgr = window.SioNavigationManager;
   const reqCtrl = navMgr ? navMgr.createAbortController('seleccionar-operacion') : { signal: undefined, epoch: 0, release: () => {} };

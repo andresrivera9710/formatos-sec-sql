@@ -1388,6 +1388,28 @@ class FormatosModel {
   }
 
   /**
+   * 2b. Obtiene el registro de Embarque DELTA (dbo.EmbarqueDelta) asociado a un EncabezadoCECId
+   */
+  static async obtenerEmbarqueDelta(encabezadoCECId) {
+    const id = parseInt(encabezadoCECId, 10);
+    if (!Number.isFinite(id) || id <= 0) return null;
+    try {
+      const pool = await getPool();
+      const result = await pool.request()
+        .input('EncabezadoId', sql.Int, id)
+        .query(`
+          SELECT TOP 1 Carga, EquipajeMostrador, EquipajePuerta
+          FROM dbo.EmbarqueDelta
+          WHERE EncabezadoCECId = @EncabezadoId AND ISNULL(EstaEliminado, 0) = 0
+        `);
+      return result.recordset?.[0] || null;
+    } catch (err) {
+      console.warn('[MODEL obtenerEmbarqueDelta WARNING]', err.message);
+      return null;
+    }
+  }
+
+  /**
    * 3. Guarda/actualiza atómicamente "Control de Ingreso y Egreso Cabina" (CIEC)
    */
   static async guardarControlCIECTransaccional({
@@ -2876,6 +2898,26 @@ class FormatosModel {
     } catch (err) {
       try { await transaction.rollback(); } catch (_) {}
       throw err;
+    }
+  }
+
+  /**
+   * 9b. Consulta las filas activas de dbo.DetalleSP para un EncabezadoSPId (hidratación al reanudar dl-sp)
+   */
+  static async obtenerDetallesSP(encabezadoSPId) {
+    const id = parseInt(encabezadoSPId, 10);
+    if (!Number.isFinite(id) || id <= 0) return [];
+    try {
+      const res = await executeQuery(`
+        SELECT DetalleSPId, EncabezadoSPId, Apellido, Nombre, SeleccionSPId, Asiento, BCN, NombreAgente, CreadoPor, Creado
+        FROM dbo.DetalleSP
+        WHERE EncabezadoSPId = @EncabezadoId AND ISNULL(EstaEliminado, 0) = 0
+        ORDER BY DetalleSPId ASC
+      `, [{ name: 'EncabezadoId', type: sql.Int, value: id }]);
+      return res?.recordset || [];
+    } catch (err) {
+      console.warn('[MODEL obtenerDetallesSP WARNING]', err.message);
+      return [];
     }
   }
 

@@ -1,0 +1,473 @@
+<%
+  const comp = (cecState && cecState.complemento) ? cecState.complemento : {};
+  const embDelta = (cecState && cecState.embarqueDelta) ? cecState.embarqueDelta : {};
+
+  const extractHHMM = (val) => {
+    if (!val) return '';
+    const s = String(val instanceof Date ? val.toISOString() : val).trim();
+    if (s.includes('T') && s.length >= 16) return s.substring(11, 16);
+    const m = s.match(/(\d{2}:\d{2})/);
+    return m ? m[1] : '';
+  };
+
+  let fechaInicial = new Date().toISOString().substring(0, 10);
+  if (vuelo && vuelo.FechaItinerado) {
+    fechaInicial = String(vuelo.FechaItinerado instanceof Date ? vuelo.FechaItinerado.toISOString() : vuelo.FechaItinerado).substring(0, 10);
+  } else if (comp.Fecha) {
+    fechaInicial = String(comp.Fecha instanceof Date ? comp.Fecha.toISOString() : comp.Fecha).substring(0, 10);
+  }
+
+  const horaInicioVal = extractHHMM(comp.HoraInicio) || '';
+  const supRawVal = String(comp.SupervisorLoginId || comp.Supervisor || '').trim();
+  const agenteRawVal = String(
+    comp.AgenteLoginId || comp.Agente || (user && user.usuario) || ''
+  ).trim();
+  const compartimientoRaw = comp.CompartimientoNo ?? comp.Compartimiento;
+  const compartimientoVal = (!esNuevo && compartimientoRaw !== undefined && compartimientoRaw !== null && String(compartimientoRaw).trim() !== '')
+    ? String(compartimientoRaw)
+    : '';
+  const compAbiertoVal = extractHHMM(comp.CompAbierto) || '';
+  const compCerradoVal = extractHHMM(comp.CompCerrado) || '';
+
+  const embarqueInicioVal = extractHHMM(comp.EmbarqueHoraInicio || comp.EmbarqueInicio) || '';
+  const embarqueFinalVal = extractHHMM(comp.EmbarqueHoraFinal || comp.EmbarqueFinal) || '';
+
+  const desembarqueInicioVal = extractHHMM(comp.DesembarqueHoraInicio || comp.DesembarqueInicio) || '';
+  const desembarqueFinalVal = extractHHMM(comp.DesembarqueHoraFinal || comp.DesembarqueFinal) || '';
+  const equipajeVal = (!esNuevo && comp.Equipaje !== undefined && comp.Equipaje !== null) ? comp.Equipaje : '';
+  const carruajesVal = (!esNuevo && comp.Carruajes !== undefined && comp.Carruajes !== null) ? comp.Carruajes : '';
+  const cargaVal = (!esNuevo && comp.Carga !== undefined && comp.Carga !== null) ? comp.Carga : '';
+
+  const splitNames = (raw) => String(raw || '').split(/[,/]/).map((s) => s.trim());
+  const splitTias = (raw) => String(raw || '').split(/[,/.]/).map((s) => s.trim());
+  const combNames = splitNames(comp.NombreCombustible);
+  const combTias = splitTias(comp.TIACombustible);
+  const cocNames = splitNames(comp.NombreCocinas);
+  const cocTias = splitTias(comp.TIACocinas);
+
+  const nombreOirsaVal = comp.NombreOirsa || '';
+  const tiaOirsaVal = comp.TIAOirsa || comp.TiaOirsa || '';
+  const pilotoCombVal = comp.PilotoCombustible || combNames[0] || '';
+  const tiaPilotoCombVal = comp.TiaPilotoCombustible || combTias[0] || '';
+  const ayudanteCombVal = comp.AyudanteCombustible || combNames[1] || '';
+  const tiaAyudanteCombVal = comp.TiaAyudanteCombustible || combTias[1] || '';
+  const noUnidadCombVal = comp.NoUnidadCombustible || '';
+  const combEntradaVal = extractHHMM(comp.CombustibleEntrada) || '';
+  const combSalidaVal = extractHHMM(comp.CombustibleSalida) || '';
+
+  const pilotoCocVal = comp.PilotoCocinas || cocNames[0] || '';
+  const tiaPilotoCocVal = comp.TiaPilotoCocinas || cocTias[0] || '';
+  const ayudanteCocVal = comp.AyudanteCocinas || cocNames[1] || '';
+  const tiaAyudanteCocVal = comp.TiaAyudanteCocinas || cocTias[1] || '';
+  const noUnidadCocVal = comp.NoUnidadCocinas || '';
+  const cocEntradaVal = extractHHMM(comp.CocinasEntrada) || '';
+  const cocSalidaVal = extractHHMM(comp.CocinasSalida) || '';
+
+  const operadoresRampaVal = comp.OperadoresRampa || '';
+  const observacionVal = String(comp.Observaciones || comp.Observacion || '').trim();
+
+  const vueloPartsCec = String((vuelo && vuelo.novuelo) || '').split('/').map((s) => s.trim()).filter(Boolean);
+  const vueloDesembarqueVal = comp.VueloDesembarque || vueloPartsCec[0] || (vuelo && vuelo.novuelo) || '--';
+  const vueloEmbarqueVal = comp.VueloEmbarque || vueloPartsCec[vueloPartsCec.length - 1] || (vuelo && vuelo.novuelo) || '--';
+
+  const eqMostradorRaw = embDelta.EquipajeMostrador ?? comp.EquipajeMostrador;
+  const eqPuertaDeltaRaw = embDelta.EquipajePuerta ?? comp.EquipajePuerta;
+  const cargaEmbarqueDeltaRaw = embDelta.Carga ?? comp.CargaEmbarqueDelta ?? comp.CargaDelta;
+
+  const eqMostradorVal = (!esNuevo && eqMostradorRaw !== undefined && eqMostradorRaw !== null) ? eqMostradorRaw : '';
+  const eqPuertaDeltaVal = (!esNuevo && eqPuertaDeltaRaw !== undefined && eqPuertaDeltaRaw !== null) ? eqPuertaDeltaRaw : '';
+  const cargaEmbarqueDeltaVal = (!esNuevo && cargaEmbarqueDeltaRaw !== undefined && cargaEmbarqueDeltaRaw !== null) ? cargaEmbarqueDeltaRaw : '';
+
+  let resolvedAgenteNombre = (user && user.usuario) ? String(user.usuario).trim() : agenteRawVal;
+  const matchedAgUser = (usuariosSEC || []).find((u) =>
+    agenteRawVal && (
+      String(u.LoginId) === agenteRawVal ||
+      String(u.EmpleadoId || '') === agenteRawVal ||
+      String(u.Usuario || '').trim().toUpperCase() === agenteRawVal.toUpperCase()
+    )
+  );
+  if (matchedAgUser && matchedAgUser.Usuario) {
+    resolvedAgenteNombre = String(matchedAgUser.Usuario).trim();
+  }
+
+  const initialCecPayload = {
+    formatoId: formato.id,
+    formatoNombre: formato.nombre,
+    itinerarioId: vuelo.itinerarioId,
+    encabezadoId: encabezadoId || null,
+    esNuevo: Boolean(esNuevo)
+  };
+%>
+
+<form id="formCapturaCEC" novalidate>
+  <input type="hidden" id="cecFormatoId" value="<%= formato.id %>">
+  <input type="hidden" id="cecItinerarioId" value="<%= vuelo.itinerarioId %>">
+  <input type="hidden" id="cecEncabezadoId" value="<%= encabezadoId || '' %>">
+
+  <!-- 1. INGRESE LOS DATOS (1:1 ControlEquipajeCompartimientoDL — scrDELTA.pa.yaml) -->
+  <div class="card">
+    <div class="card-header sio-card-header-flex">
+      <h3 class="cp-section-title">
+        <i class="fas fa-luggage-cart"></i> Ingrese los Datos — Control de Equipajes en Compartimentos (DELTA)
+      </h3>
+      <div class="sio-card-header-meta">
+        <% if (!esNuevo && encabezadoId) { %>
+          <a href="/formatos/<%= encodeURIComponent(formato.id) %>?nuevo=1" class="btn btn-secondary sio-btn-sm">
+            <i class="fas fa-plus-circle"></i> Crear Nuevo Registro
+          </a>
+        <% } %>
+        <span class="badge badge-brand">
+          <%= (!esNuevo && encabezadoId) ? `REGISTRO CARGADO #${encabezadoId}` : 'NUEVA CAPTURA' %>
+        </span>
+      </div>
+    </div>
+
+    <div class="sio-grid-auto">
+      <div class="form-group">
+        <label for="cecHoraInicio"><i class="far fa-clock"></i> Hora (Inicia Puesto) <span class="sio-required-star">*</span></label>
+        <div class="cp-time-row">
+          <input type="time" id="cecHoraInicio" class="form-control" value="<%= horaInicioVal %>" required>
+          <button type="button" class="cp-clock-btn" data-clock-target="cecHoraInicio">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="cecSupervisor"><i class="fas fa-user-tie"></i> Supervisor <span class="sio-required-star">*</span></label>
+        <select id="cecSupervisor" class="form-control" required data-searchable="true" data-placeholder="-- Seleccione el Supervisor --" data-search-placeholder="Buscar supervisor por nombre, código o puesto...">
+          <option value="">-- Seleccione el Supervisor --</option>
+          <% (supervisores || []).filter((s) => s && !s.EstaBaja).forEach((sup) => {
+               const matchSup = supRawVal && (
+                 String(sup.LoginId) === supRawVal ||
+                 String(sup.EmpleadoId || '') === supRawVal ||
+                 String(sup.Usuario || '').trim().toUpperCase() === supRawVal.toUpperCase()
+               );
+          %>
+            <option
+              value="<%= sup.LoginId %>"
+              data-usuario="<%= sup.Usuario %>"
+              data-code="<%= sup.Codigo || '' %>"
+              data-puesto="<%= sup.PuestoEmpleado || sup.Puesto || '' %>"
+              data-meta="<%= sup.NombreCompleto || '' %>"
+              <%= matchSup ? 'selected' : '' %>
+            ><%= sup.Usuario %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="cecAgente"><i class="fas fa-user-shield"></i> Agente <i class="fas fa-lock input-lock-icon" title="Agente autenticado en sesión (Solo lectura)"></i></label>
+        <input
+          type="text"
+          id="cecAgente"
+          class="form-control input-locked"
+          value="<%= resolvedAgenteNombre %>"
+          data-usuario="<%= resolvedAgenteNombre %>"
+          readonly
+          tabindex="-1"
+          required
+        >
+      </div>
+
+      <div class="form-group">
+        <label for="cecFecha"><i class="far fa-calendar-alt"></i> Fecha <i class="fas fa-lock input-lock-icon" title="Fecha vinculada al itinerario (Solo lectura)"></i></label>
+        <input type="date" id="cecFecha" class="form-control input-locked" value="<%= fechaInicial %>" readonly tabindex="-1" required>
+      </div>
+
+      <div class="form-group">
+        <label for="cecNoVuelo"><i class="fas fa-plane"></i> NoVuelo <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
+        <input type="text" id="cecNoVuelo" class="form-control input-locked" value="<%= vuelo.novuelo || '--' %>" readonly tabindex="-1">
+      </div>
+
+      <div class="form-group">
+        <label for="cecMatricula"><i class="fas fa-barcode"></i> Matrícula <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
+        <input type="text" id="cecMatricula" class="form-control input-locked" value="<%= vuelo.Matricula || 'Pendiente' %>" readonly tabindex="-1">
+      </div>
+
+      <div class="form-group">
+        <label for="cecCompartimiento"><i class="fas fa-warehouse"></i> CompartimientoNo: <span class="sio-required-star">*</span></label>
+        <input type="number" id="cecCompartimiento" class="form-control" min="0" max="10" step="1" inputmode="numeric" data-numeric-only="true" value="<%= compartimientoVal %>" placeholder="Ingrese No." required>
+      </div>
+
+      <div class="form-group">
+        <label for="cecPuerta"><i class="fas fa-door-open"></i> Puerta <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
+        <input type="text" id="cecPuerta" class="form-control input-locked" value="<%= vuelo.puertaposicion || '--' %>" readonly tabindex="-1">
+      </div>
+
+      <div class="form-group">
+        <label for="cecCompAbierto"><i class="fas fa-door-open"></i> COMP. Abierto: <span class="sio-required-star">*</span></label>
+        <div class="cp-time-row">
+          <input type="time" id="cecCompAbierto" class="form-control" value="<%= compAbiertoVal %>" required>
+          <button type="button" class="cp-clock-btn" data-clock-target="cecCompAbierto">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. PERSONAL EN PLATAFORMA (1:1 ControlEquipajeCompartimientoDL) -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="cp-section-title"><i class="fas fa-hard-hat"></i> 1. Personal en Plataforma</h3>
+    </div>
+
+    <h4 class="sio-subsection-title">OIRSA</h4>
+    <div class="sio-grid-auto sio-mb-16">
+      <div class="form-group">
+        <label for="cecNombreOirsa">OIRSA:</label>
+        <input type="text" id="cecNombreOirsa" class="form-control" value="<%= nombreOirsaVal %>" placeholder="Ingrese el nombre del personal OIRSA" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecTiaOirsa">TIA:</label>
+        <input type="text" id="cecTiaOirsa" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="20" value="<%= tiaOirsaVal %>" placeholder="Ingrese TIA" enterkeyhint="next">
+      </div>
+    </div>
+
+    <h4 class="sio-subsection-title">Combustible</h4>
+    <div class="sio-grid-auto-compact sio-mb-16">
+      <div class="form-group">
+        <label for="cecPilotoCombustible">Piloto</label>
+        <input type="text" id="cecPilotoCombustible" class="form-control" value="<%= pilotoCombVal %>" placeholder="Nombre Piloto" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecTiaPilotoCombustible">TIA (Piloto):</label>
+        <input type="text" id="cecTiaPilotoCombustible" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="20" value="<%= tiaPilotoCombVal %>" placeholder="Ingrese TIA" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecAyudanteCombustible">Ayudante:</label>
+        <input type="text" id="cecAyudanteCombustible" class="form-control" value="<%= ayudanteCombVal %>" placeholder="Nombre Ayudante" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecTiaAyudanteCombustible">TIA (Ayudante):</label>
+        <input type="text" id="cecTiaAyudanteCombustible" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="20" value="<%= tiaAyudanteCombVal %>" placeholder="Ingrese TIA" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecNoUnidadCombustible">No. Unidad:</label>
+        <input type="text" id="cecNoUnidadCombustible" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="30" value="<%= noUnidadCombVal %>" placeholder="Ingrese No. Unidad" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecCombustibleEntrada">Llega:</label>
+        <div class="cp-time-row">
+          <input type="time" id="cecCombustibleEntrada" class="form-control" value="<%= combEntradaVal %>">
+          <button type="button" class="cp-clock-btn" data-clock-target="cecCombustibleEntrada">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="cecCombustibleSalida">Sale:</label>
+        <div class="cp-time-row">
+          <input type="time" id="cecCombustibleSalida" class="form-control" value="<%= combSalidaVal %>">
+          <button type="button" class="cp-clock-btn" data-clock-target="cecCombustibleSalida">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <h4 class="sio-subsection-title">Cocinas</h4>
+    <div class="sio-grid-auto-compact sio-mb-16">
+      <div class="form-group">
+        <label for="cecPilotoCocinas">Piloto</label>
+        <input type="text" id="cecPilotoCocinas" class="form-control" value="<%= pilotoCocVal %>" placeholder="Nombre Piloto" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecTiaPilotoCocinas">TIA (Piloto):</label>
+        <input type="text" id="cecTiaPilotoCocinas" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="20" value="<%= tiaPilotoCocVal %>" placeholder="Ingrese TIA" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecAyudanteCocinas">Ayudante:</label>
+        <input type="text" id="cecAyudanteCocinas" class="form-control" value="<%= ayudanteCocVal %>" placeholder="Nombre Ayudante" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecTiaAyudanteCocinas">TIA (Ayudante):</label>
+        <input type="text" id="cecTiaAyudanteCocinas" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="20" value="<%= tiaAyudanteCocVal %>" placeholder="Ingrese TIA" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecNoUnidadCocinas">No. Unidad:</label>
+        <input type="text" id="cecNoUnidadCocinas" class="form-control" inputmode="numeric" pattern="[0-9]*" data-numeric-only="true" maxlength="30" value="<%= noUnidadCocVal %>" placeholder="Ingrese No. Unidad" enterkeyhint="next">
+      </div>
+      <div class="form-group">
+        <label for="cecCocinasEntrada">Llega:</label>
+        <div class="cp-time-row">
+          <input type="time" id="cecCocinasEntrada" class="form-control" value="<%= cocEntradaVal %>">
+          <button type="button" class="cp-clock-btn" data-clock-target="cecCocinasEntrada">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="cecCocinasSalida">Sale:</label>
+        <div class="cp-time-row">
+          <input type="time" id="cecCocinasSalida" class="form-control" value="<%= cocSalidaVal %>">
+          <button type="button" class="cp-clock-btn" data-clock-target="cecCocinasSalida">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="cecOperadoresRampa"><i class="fas fa-users-cog"></i> Operadores en RAMPA</label>
+      <textarea id="cecOperadoresRampa" rows="3" class="form-control" placeholder='Ingrese el nombre de los operadores en rampa separados por una coma ","'><%= operadoresRampaVal %></textarea>
+    </div>
+  </div>
+
+  <!-- 3. DESEMBARQUE (1:1 ControlEquipajeCompartimientoDL — sin Correos ni Equipajes Dañados) -->
+  <div class="card">
+    <div class="card-header sio-card-header-flex">
+      <h3 class="cp-section-title"><i class="fas fa-dolly-flatbed"></i> 2. DESEMBARQUE</h3>
+      <div class="sio-card-header-meta">
+        <span class="er-total-counter-badge">TOTAL EQ: <strong id="cecDeltaDesEqTotal"><%= (Number(equipajeVal) || 0) + (Number(carruajesVal) || 0) %></strong></span>
+        <span class="er-total-counter-badge">TOTAL CARGA: <strong id="cecDeltaDesCargaTotal"><%= Number(cargaVal) || 0 %></strong></span>
+      </div>
+    </div>
+
+    <div class="sio-grid-auto-compact">
+      <div class="form-group">
+        <label for="cecVueloDesembarque"><i class="fas fa-plane-arrival"></i> No.Vuelo: <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
+        <input type="text" id="cecVueloDesembarque" class="form-control input-locked" value="<%= vueloDesembarqueVal %>" readonly tabindex="-1">
+      </div>
+
+      <div class="form-group">
+        <label for="cecDesembarqueInicio"><i class="far fa-clock"></i> Inicio Desembarque:</label>
+        <div class="cp-time-row">
+          <input type="time" id="cecDesembarqueInicio" class="form-control" value="<%= desembarqueInicioVal %>">
+          <button type="button" class="cp-clock-btn" data-clock-target="cecDesembarqueInicio">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="cecEquipaje">Equipajes:</label>
+        <input type="number" id="cecEquipaje" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= equipajeVal %>" placeholder="Ingrese Cantidad:" enterkeyhint="next">
+      </div>
+
+      <div class="form-group">
+        <label for="cecCarruajes">Carruajes:</label>
+        <input type="number" id="cecCarruajes" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= carruajesVal %>" placeholder="Ingrese Cantidad:" enterkeyhint="next">
+      </div>
+
+      <div class="form-group">
+        <label for="cecCarga">Carga:</label>
+        <input type="number" id="cecCarga" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= cargaVal %>" placeholder="Ingrese Cantidad:" enterkeyhint="next">
+      </div>
+
+      <div class="form-group">
+        <label for="cecDesembarqueFinal"><i class="far fa-clock"></i> Fin Desembarque:</label>
+        <div class="cp-time-row">
+          <input type="time" id="cecDesembarqueFinal" class="form-control" value="<%= desembarqueFinalVal %>">
+          <button type="button" class="cp-clock-btn" data-clock-target="cecDesembarqueFinal">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. EMBARQUE (1:1 ControlEquipajeCompartimientoDL — dbo.EmbarqueDelta: Mostrador, Por Puerta y Carga) -->
+  <div class="card sio-card-accent" id="cecCardEmbarqueDelta">
+    <div class="card-header sio-card-header-flex">
+      <div>
+        <h3 class="cp-section-title">
+          <i class="fas fa-boxes"></i> 3. EMBARQUE — Control de Equipaje y Carga Embarcada (DELTA)
+        </h3>
+        <small class="sio-hint-text">
+          Registre los horarios y cantidades de Equipaje Mostrador, Equipaje Por Puerta y Carga de Embarque.
+        </small>
+      </div>
+
+      <div class="sio-card-header-meta">
+        <div class="er-total-counter-badge">
+          <span>TOTAL EQ:</span>
+          <strong id="cecTotalEmbarqueCount"><%= (Number(eqMostradorVal) || 0) + (Number(eqPuertaDeltaVal) || 0) %></strong>
+        </div>
+        <div class="er-total-counter-badge">
+          <span>TOTAL CARGA:</span>
+          <strong id="cecDeltaEmbCargaTotal"><%= Number(cargaEmbarqueDeltaVal) || 0 %></strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="sio-grid-auto-compact">
+      <div class="form-group">
+        <label for="cecVueloEmbarque"><i class="fas fa-plane-departure"></i> No.Vuelo: <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
+        <input type="text" id="cecVueloEmbarque" class="form-control input-locked" value="<%= vueloEmbarqueVal %>" readonly tabindex="-1">
+      </div>
+
+      <div class="form-group">
+        <label for="cecEmbarqueInicio"><i class="far fa-clock"></i> Inicio Embarque:</label>
+        <div class="cp-time-row">
+          <input type="time" id="cecEmbarqueInicio" class="form-control" value="<%= embarqueInicioVal %>">
+          <button type="button" class="cp-clock-btn" data-clock-target="cecEmbarqueInicio">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="cecEquipajeMostrador">Equipaje Mostrador:</label>
+        <input type="number" id="cecEquipajeMostrador" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= eqMostradorVal %>" placeholder="Cantidad Mostrador" enterkeyhint="next">
+      </div>
+
+      <div class="form-group">
+        <label for="cecEquipajePuerta">Equipaje Por Puerta:</label>
+        <input type="number" id="cecEquipajePuerta" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= eqPuertaDeltaVal %>" placeholder="Cantidad Por Puerta" enterkeyhint="next">
+      </div>
+
+      <div class="form-group">
+        <label for="cecCargaEmbarqueDelta">Carga:</label>
+        <input type="number" id="cecCargaEmbarqueDelta" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= cargaEmbarqueDeltaVal %>" placeholder="Ingrese Cantidad:" enterkeyhint="next">
+      </div>
+
+      <div class="form-group">
+        <label for="cecEmbarqueFinal"><i class="far fa-clock"></i> Fin Embarque:</label>
+        <div class="cp-time-row">
+          <input type="time" id="cecEmbarqueFinal" class="form-control" value="<%= embarqueFinalVal %>">
+          <button type="button" class="cp-clock-btn" data-clock-target="cecEmbarqueFinal">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. CIERRE DE COMPARTIMENTO Y OBSERVACIONES (1:1 ControlEquipajeCompartimientoDL) -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="cp-section-title"><i class="fas fa-door-closed"></i> 4. Cierre de Compartimento y Observaciones</h3>
+    </div>
+
+    <div class="sio-grid-auto sio-mb-14">
+      <div class="form-group">
+        <label for="cecCompCerrado"><i class="fas fa-door-closed"></i> COMP. Cerrado: <span class="sio-required-star">*</span></label>
+        <div class="cp-time-row">
+          <input type="time" id="cecCompCerrado" class="form-control" value="<%= compCerradoVal %>" required>
+          <button type="button" class="cp-clock-btn" data-clock-target="cecCompCerrado">
+            <i class="far fa-clock"></i> Ahora
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="cecObservaciones"><i class="fas fa-comment-alt"></i> Observaciones:</label>
+      <textarea id="cecObservaciones" class="form-control" rows="3" maxlength="2000" placeholder="Observaciones:"><%= observacionVal %></textarea>
+    </div>
+  </div>
+
+  <!-- 6. BOTONES DE ACCIÓN -->
+  <div class="sio-bottom-actions">
+    <button type="button" id="btnVistaPreliminarCEC" class="btn btn-secondary sio-btn-action">
+      <i class="fas fa-eye"></i> Vista Preliminar (Formato Oficial DELTA)
+    </button>
+    <button type="button" id="btnGuardarDefinitivoCEC" class="btn btn-primary sio-btn-action-primary">
+      <i class="fas fa-save"></i> <%= esNuevo ? 'Crear Formato' : 'Actualizar Formato' %>
+    </button>
+  </div>
+</form>
+
+<script type="application/json" id="cecInitialStateJson"><%- JSON.stringify(initialCecPayload).replace(/</g, '\\u003c') %></script>

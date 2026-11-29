@@ -11,14 +11,14 @@
 
   const evalParts = String(det.Evaluadores || '').split(',').map(s => s.trim()).filter(Boolean);
   const supCatalogo = (supervisores && supervisores.length > 0)
-    ? supervisores.map(s => ({
+    ? supervisores.filter(s => s && !s.EstaBaja).map(s => ({
         LoginId: s.LoginId || s.EmpleadoId,
         Usuario: s.Usuario,
         Codigo: s.Codigo || '',
         Puesto: s.PuestoEmpleado || s.Puesto || '',
         NombreCompleto: s.NombreCompleto || ''
       }))
-    : (usuariosLogin || []).map(u => ({
+    : (usuariosLogin || []).filter(u => u && !u.EstaBaja).map(u => ({
         LoginId: u.LoginId,
         Usuario: u.Usuario,
         Codigo: '',
@@ -26,12 +26,47 @@
         NombreCompleto: ''
       }));
 
+  const guardiasSEC = (usuariosSEC || [])
+    .filter(u => u && u.Usuario && !u.EstaBaja)
+    .map(u => ({
+      usuario: String(u.Usuario || '').trim(),
+      nombreCompleto: String(u.NombreCompleto || '').trim(),
+      codigo: String(u.Codigo || '').trim(),
+      puesto: String(u.PuestoEmpleado || u.Puesto || '').trim()
+    }));
+
   const supLoginIdVal = det.LoginId ? String(det.LoginId) : (user && user.loginId ? String(user.loginId) : '');
   const supExists = !supLoginIdVal || supCatalogo.some(s => String(s.LoginId) === supLoginIdVal);
-  const rutaDefault = [vuelo.origen || 'GUA', vuelo.destino || vuelo.Destino || ''].filter(Boolean).join(' - ');
+  const agenteSesion = (user && (user.usuario || user.nombreCompleto)) ? String(user.usuario || user.nombreCompleto).trim() : '';
+  const supLockedVal = evalParts[3] || det.CreadoPor || agenteSesion;
+  const rutaDefault = (vuelo && (vuelo.destino || vuelo.Destino))
+    ? String(vuelo.destino || vuelo.Destino).trim()
+    : 'ATL';
   const lockRoute = Boolean(vuelo && (vuelo.destino || vuelo.Destino));
 
   const isTrue = (v) => v === true || v === 1 || String(v).toUpperCase() === 'YES' || String(v).toLowerCase() === 'true';
+
+  // Separar cantidad y nombres en PasajerosPerdieronVuelo ("2 - Juan Perez, Ana Lopez" o solo "0" o solo nombres)
+  const rawMissing = String(det.PasajerosPerdieronVuelo ?? '').trim();
+  let missingCountVal = '0';
+  let missingNamesVal = '';
+  if (rawMissing) {
+    const dashMatch = rawMissing.match(/^(\d+)\s*-\s*(.+)$/);
+    if (dashMatch) {
+      missingCountVal = dashMatch[1];
+      missingNamesVal = dashMatch[2].trim();
+    } else if (/^\d+$/.test(rawMissing)) {
+      missingCountVal = rawMissing;
+    } else {
+      missingNamesVal = rawMissing;
+      missingCountVal = String(rawMissing.split(',').map(s => s.trim()).filter(Boolean).length);
+    }
+  }
+
+  const guard2Val = String(det.NombreGuardia2 || '').trim();
+  const guard3Val = String(det.NombreGuardia3 || '').trim();
+  const guardEscoltaVal = String(det.NombreGuardiaEscolta || '').trim();
+  const agentesBakVal = String(det.NombreAgentes || '').trim();
 
   const initialDalPayload = {
     formatoId: formato.id,
@@ -46,7 +81,7 @@
   <input type="hidden" id="dalItinerarioId" value="<%= vuelo.itinerarioId %>">
   <input type="hidden" id="dalEncabezadoId" value="<%= encabezadoId || '' %>">
 
-  <!-- 1. ENCABEZADO -->
+  <!-- 1. ENCABEZADO (1:1 DailyActivityLOGD — scrDELTA.pa.yaml) -->
   <div class="card">
     <div class="card-header sio-card-header-flex">
       <h3 class="cp-section-title">
@@ -66,28 +101,28 @@
 
     <div class="sio-grid-auto">
       <div class="form-group">
-        <label for="dalFlight"><i class="fas fa-plane"></i> Flight # <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
+        <label for="dalFlight"><i class="fas fa-plane"></i> FLIGHT #: <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
         <input type="text" id="dalFlight" class="form-control input-locked" value="<%= vuelo.novuelo || '--' %>" readonly tabindex="-1">
       </div>
       <div class="form-group">
         <label for="dalRoute">
-          <i class="fas fa-route"></i> Route
+          <i class="fas fa-route"></i> ROUTE:
           <% if (lockRoute) { %><i class="fas fa-lock input-lock-icon" title="Ruta vinculada al itinerario (Solo lectura)"></i><% } %>
         </label>
-        <input type="text" id="dalRoute" class="form-control<%= lockRoute ? ' input-locked' : '' %>" maxlength="50" value="<%= rutaDefault %>" <%= lockRoute ? 'readonly tabindex="-1"' : 'placeholder="GUA - ATL"' %>>
+        <input type="text" id="dalRoute" class="form-control<%= lockRoute ? ' input-locked' : '' %>" maxlength="50" value="<%= rutaDefault %>" <%= lockRoute ? 'readonly tabindex="-1"' : 'placeholder="ATL"' %>>
       </div>
       <div class="form-group">
-        <label for="dalAC"><i class="fas fa-barcode"></i> A/C # <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
+        <label for="dalAC"><i class="fas fa-barcode"></i> A/C #: <i class="fas fa-lock input-lock-icon" title="Vinculado al itinerario (Solo lectura)"></i></label>
         <input type="text" id="dalAC" class="form-control input-locked" value="<%= vuelo.Matricula || 'Pendiente' %>" readonly tabindex="-1">
       </div>
       <div class="form-group">
-        <label for="dalFecha"><i class="far fa-calendar-alt"></i> Date <i class="fas fa-lock input-lock-icon" title="Fecha vinculada al itinerario (Solo lectura)"></i></label>
+        <label for="dalFecha"><i class="far fa-calendar-alt"></i> DATE: <i class="fas fa-lock input-lock-icon" title="Fecha vinculada al itinerario (Solo lectura)"></i></label>
         <input type="date" id="dalFecha" class="form-control input-locked" value="<%= fechaVal %>" readonly tabindex="-1">
       </div>
     </div>
   </div>
 
-  <!-- 2. SECCIÓN Q1: X-RAY & SCREENERS -->
+  <!-- 2. SECCIÓN 1: X-RAY & SCREENERS (1:1 Power Apps Y:614..1629) -->
   <div class="card">
     <div class="card-header">
       <h3 class="cp-section-title"><i class="fas fa-x-ray"></i> 1. Ticket Counter / X-Ray Screening &amp; Bags Physical Search</h3>
@@ -95,40 +130,47 @@
 
     <div class="sio-grid-auto-lg">
       <div class="form-group">
-        <label for="dalRevisadoXRay">All Checked &amp; Carry Bags X-Ray? <span class="sio-required-star">*</span></label>
-        <select id="dalRevisadoXRay" class="form-control" data-no-searchable="true">
+        <label for="dalRevisadoXRay">All Checked and carry bags X-RAY: <span class="sio-required-star">*</span></label>
+        <select id="dalRevisadoXRay" class="form-control" data-searchable="true" data-search-placeholder="Seleccione YES / NO...">
           <option value="YES" <%= (det.RevisadoXRay === undefined || isTrue(det.RevisadoXRay)) ? 'selected' : '' %>>YES</option>
           <option value="NO" <%= (det.RevisadoXRay !== undefined && !isTrue(det.RevisadoXRay)) ? 'selected' : '' %>>NO</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label for="dalCantidadEqFisicos">Number of Bags Physically Searched</label>
-        <input type="number" id="dalCantidadEqFisicos" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadEqFisicos ?? 0 %>">
+        <label for="dalCantidadEqFisicos">Number of bags physically searched:</label>
+        <input type="number" id="dalCantidadEqFisicos" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadEqFisicos ?? 0 %>" placeholder="Cant. Equipaje">
       </div>
     </div>
 
     <div class="sio-grid-auto sio-mt-14">
       <div class="form-group">
         <label for="dalScreener1">Screener 1 <span class="sio-required-star">*</span></label>
-        <input type="text" id="dalScreener1" class="form-control" maxlength="120" value="<%= evalParts[0] || '' %>" placeholder="Screener 1" required>
+        <input type="text" id="dalScreener1" class="form-control" maxlength="120" value="<%= evalParts[0] || '' %>" placeholder="Ingrese el primer nombre" required>
       </div>
       <div class="form-group">
         <label for="dalScreener2">Screener 2</label>
-        <input type="text" id="dalScreener2" class="form-control" maxlength="120" value="<%= evalParts[1] || '' %>" placeholder="Screener 2">
+        <input type="text" id="dalScreener2" class="form-control" maxlength="120" value="<%= evalParts[1] || '' %>" placeholder="Ingrese el segundo nombre">
       </div>
       <div class="form-group">
         <label for="dalScreener3">Screener 3</label>
-        <input type="text" id="dalScreener3" class="form-control" maxlength="120" value="<%= evalParts[2] || '' %>" placeholder="Screener 3">
+        <input type="text" id="dalScreener3" class="form-control" maxlength="120" value="<%= evalParts[2] || '' %>" placeholder="Ingrese el tercer nombre">
       </div>
       <div class="form-group">
-        <label for="dalScreenerSup">SUP (Screeners Supervisor)</label>
-        <input type="text" id="dalScreenerSup" class="form-control" maxlength="120" value="<%= evalParts[3] || '' %>" placeholder="Supervisor">
+        <label for="dalScreenerSup">SUP: <i class="fas fa-lock input-lock-icon" title="Agente autenticado en sesión (Solo lectura)"></i></label>
+        <input type="text" id="dalScreenerSup" class="form-control input-locked" maxlength="120" value="<%= supLockedVal %>" readonly tabindex="-1">
+      </div>
+    </div>
+
+    <div class="sio-grid-auto sio-mt-14">
+      <div class="form-group">
+        <label for="dalNombreGuardia">GUARD SIGNATURE (Ticket Counter / Belt): <span class="sio-required-star">*</span></label>
+        <input type="text" id="dalNombreGuardia" class="form-control" maxlength="150" value="<%= det.NombreGuardia || '' %>" placeholder="Ingrese el nombre" required>
       </div>
     </div>
   </div>
 
-  <!-- 3. BAGGAGE MAKE-UP AREA, ESCORTS & FORWARD BIN -->
+  <!-- 3. BAGGAGE MAKE-UP AREA, ESCORTS & FORWARD BIN (1:1 Power Apps Y:2038..3647 — Catálogo LoginSEC) -->
   <div class="card">
     <div class="card-header">
       <h3 class="cp-section-title"><i class="fas fa-luggage-cart"></i> 2. Make-Up Area, Guards &amp; Cargo Control</h3>
@@ -136,61 +178,111 @@
 
     <div class="sio-grid-auto">
       <div class="form-group">
-        <label for="dalNombreGuardia">Guard Name / Guard Sig (Q2) <span class="sio-required-star">*</span></label>
-        <input type="text" id="dalNombreGuardia" class="form-control" maxlength="150" value="<%= det.NombreGuardia || '' %>" placeholder="Guard name (Ticket counter / Make-up)" required>
-      </div>
-
-      <div class="form-group">
-        <label for="dalBolsasIngresadas">All Bags Entering Make-Up Logged?</label>
-        <select id="dalBolsasIngresadas" class="form-control" data-no-searchable="true">
+        <label for="dalBolsasIngresadas">All bags entering make-up area properly logged?</label>
+        <select id="dalBolsasIngresadas" class="form-control" data-searchable="true" data-search-placeholder="Seleccione YES / NO...">
           <option value="YES" <%= (det.BolsasIngresadas === undefined || isTrue(det.BolsasIngresadas)) ? 'selected' : '' %>>YES</option>
           <option value="NO" <%= (det.BolsasIngresadas !== undefined && !isTrue(det.BolsasIngresadas)) ? 'selected' : '' %>>NO</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label for="dalCantidadEq">Bags Destinated for U.S. Port of Entry</label>
-        <input type="number" id="dalCantidadEq" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadEq ?? 0 %>">
+        <label for="dalCantidadEq">Number of bags destinated for U.S. port of entry:</label>
+        <input type="number" id="dalCantidadEq" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadEq ?? 0 %>" placeholder="Cant. Equipaje">
       </div>
 
       <div class="form-group">
-        <label for="dalNombreGuardia2">Guard Escorting Bags to Aircraft (Q3) <span class="sio-required-star">*</span></label>
-        <input type="text" id="dalNombreGuardia2" class="form-control" maxlength="150" value="<%= det.NombreGuardia2 || '' %>" placeholder="Guard name (Make-up / Aircraft)" required>
+        <label for="dalNombreGuardia2">GUARD SIGNATURE (Make-Up Area): <span class="sio-required-star">*</span></label>
+        <select id="dalNombreGuardia2" class="form-control" required data-searchable="true" data-placeholder="Seleccione el guardia" data-search-placeholder="Buscar guardia en LoginSEC...">
+          <option value="">Seleccione el guardia</option>
+          <% guardiasSEC.forEach(g => { %>
+            <option value="<%= g.usuario %>" data-code="<%= g.codigo %>" data-puesto="<%= g.puesto %>" data-meta="<%= g.nombreCompleto %>" <%= (guard2Val && g.usuario.toUpperCase() === guard2Val.toUpperCase()) ? 'selected' : '' %>><%= g.usuario %></option>
+          <% }) %>
+          <% if (guard2Val && !guardiasSEC.some(g => g.usuario.toUpperCase() === guard2Val.toUpperCase())) { %>
+            <option value="<%= guard2Val %>" selected><%= guard2Val %></option>
+          <% } %>
+        </select>
       </div>
 
       <div class="form-group">
-        <label for="dalCantidadEqGuardia">Bags Loaded in Forward Bin</label>
-        <input type="number" id="dalCantidadEqGuardia" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadEqGuardia ?? 0 %>">
+        <label for="dalBagsEscortedSig">Bags escorted to aircraft - guard signature:</label>
+        <select id="dalBagsEscortedSig" class="form-control" data-searchable="true" data-placeholder="Seleccione el guardia" data-search-placeholder="Buscar guardia en LoginSEC...">
+          <option value="">Seleccione el guardia</option>
+          <% guardiasSEC.forEach(g => { %>
+            <option value="<%= g.usuario %>" data-code="<%= g.codigo %>" data-puesto="<%= g.puesto %>" data-meta="<%= g.nombreCompleto %>" <%= (guardEscoltaVal && g.usuario.toUpperCase() === guardEscoltaVal.toUpperCase()) ? 'selected' : '' %>><%= g.usuario %></option>
+          <% }) %>
+          <% if (guardEscoltaVal && !guardiasSEC.some(g => g.usuario.toUpperCase() === guardEscoltaVal.toUpperCase())) { %>
+            <option value="<%= guardEscoltaVal %>" selected><%= guardEscoltaVal %></option>
+          <% } %>
+        </select>
       </div>
 
       <div class="form-group">
-        <label for="dalCantidadMaletas">Pieces of Cargo Loaded in Forward Bin</label>
-        <input type="number" id="dalCantidadMaletas" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadMaletas ?? 0 %>">
+        <label for="dalCantidadEqGuardia">Number of bags loaded in forward BIN:</label>
+        <input type="number" id="dalCantidadEqGuardia" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadEqGuardia ?? 0 %>" placeholder="Cant. Equipaje">
       </div>
 
       <div class="form-group">
-        <label for="dalCantidadPiezasManifiesto">Pieces of Cargo Manifested for Flight</label>
-        <input type="number" id="dalCantidadPiezasManifiesto" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadPiezasManifiesto ?? 0 %>">
+        <label for="dalCantidadMaletas">Pieces of cargo loaded in forward BIN:</label>
+        <input type="number" id="dalCantidadMaletas" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadMaletas ?? 0 %>" placeholder="Cant. Equipaje">
       </div>
 
       <div class="form-group">
-        <label for="dalNombreGuardia3">Cargo Checked By Guard (Q4) <span class="sio-required-star">*</span></label>
-        <input type="text" id="dalNombreGuardia3" class="form-control" maxlength="150" value="<%= det.NombreGuardia3 || '' %>" placeholder="Guard name" required>
+        <label for="dalNombreGuardia3">GUARD SIGNATURE (Forward BIN): <span class="sio-required-star">*</span></label>
+        <select id="dalNombreGuardia3" class="form-control" required data-searchable="true" data-placeholder="Seleccione el guardia" data-search-placeholder="Buscar guardia en LoginSEC...">
+          <option value="">Seleccione el guardia</option>
+          <% guardiasSEC.forEach(g => { %>
+            <option value="<%= g.usuario %>" data-code="<%= g.codigo %>" data-puesto="<%= g.puesto %>" data-meta="<%= g.nombreCompleto %>" <%= (guard3Val && g.usuario.toUpperCase() === guard3Val.toUpperCase()) ? 'selected' : '' %>><%= g.usuario %></option>
+          <% }) %>
+          <% if (guard3Val && !guardiasSEC.some(g => g.usuario.toUpperCase() === guard3Val.toUpperCase())) { %>
+            <option value="<%= guard3Val %>" selected><%= guard3Val %></option>
+          <% } %>
+        </select>
       </div>
 
       <div class="form-group">
-        <label for="dalNombreAgentes">Cargo Escorted to BAK Make-Up Area (Q5) <span class="sio-required-star">*</span></label>
-        <input type="text" id="dalNombreAgentes" class="form-control" maxlength="250" value="<%= det.NombreAgentes || '' %>" placeholder="Guard / Agent name" required>
+        <label for="dalCantidadPiezasManifiesto">Pieces of cargo manifested for flight:</label>
+        <input type="number" id="dalCantidadPiezasManifiesto" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadPiezasManifiesto ?? 0 %>" placeholder="Cant. Piezas">
       </div>
 
       <div class="form-group">
-        <label for="dalNombreGuardiaEscolta">Cargo Escorted to Aircraft Guard (Q6) <span class="sio-required-star">*</span></label>
-        <input type="text" id="dalNombreGuardiaEscolta" class="form-control" maxlength="150" value="<%= det.NombreGuardiaEscolta || '' %>" placeholder="Escort guard name" required>
+        <label for="dalCargoCheckedSig">Cargo checked by - guard signature:</label>
+        <select id="dalCargoCheckedSig" class="form-control" data-searchable="true" data-placeholder="Seleccione el guardia" data-search-placeholder="Buscar guardia en LoginSEC...">
+          <option value="">Seleccione el guardia</option>
+          <% guardiasSEC.forEach(g => { %>
+            <option value="<%= g.usuario %>" data-code="<%= g.codigo %>" data-puesto="<%= g.puesto %>" data-meta="<%= g.nombreCompleto %>" <%= (guard3Val && g.usuario.toUpperCase() === guard3Val.toUpperCase()) ? 'selected' : '' %>><%= g.usuario %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="dalNombreAgentes">Cargo escorted to BAK make-up area - guard signature: <span class="sio-required-star">*</span></label>
+        <select id="dalNombreAgentes" class="form-control" required data-searchable="true" data-placeholder="Seleccione el agente" data-search-placeholder="Buscar agente en LoginSEC...">
+          <option value="">Seleccione el agente</option>
+          <% guardiasSEC.forEach(g => { %>
+            <option value="<%= g.usuario %>" data-code="<%= g.codigo %>" data-puesto="<%= g.puesto %>" data-meta="<%= g.nombreCompleto %>" <%= (agentesBakVal && g.usuario.toUpperCase() === agentesBakVal.toUpperCase()) ? 'selected' : '' %>><%= g.usuario %></option>
+          <% }) %>
+          <% if (agentesBakVal && !guardiasSEC.some(g => g.usuario.toUpperCase() === agentesBakVal.toUpperCase())) { %>
+            <option value="<%= agentesBakVal %>" selected><%= agentesBakVal %></option>
+          <% } %>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="dalNombreGuardiaEscolta">Cargo escorted to aircraft - guard signature: <span class="sio-required-star">*</span></label>
+        <select id="dalNombreGuardiaEscolta" class="form-control" required data-searchable="true" data-placeholder="Seleccione el guardia" data-search-placeholder="Buscar guardia en LoginSEC...">
+          <option value="">Seleccione el guardia</option>
+          <% guardiasSEC.forEach(g => { %>
+            <option value="<%= g.usuario %>" data-code="<%= g.codigo %>" data-puesto="<%= g.puesto %>" data-meta="<%= g.nombreCompleto %>" <%= (guardEscoltaVal && g.usuario.toUpperCase() === guardEscoltaVal.toUpperCase()) ? 'selected' : '' %>><%= g.usuario %></option>
+          <% }) %>
+          <% if (guardEscoltaVal && !guardiasSEC.some(g => g.usuario.toUpperCase() === guardEscoltaVal.toUpperCase())) { %>
+            <option value="<%= guardEscoltaVal %>" selected><%= guardEscoltaVal %></option>
+          <% } %>
+        </select>
       </div>
     </div>
   </div>
 
-  <!-- 4. PASSENGERS & FREIGHT / BAGS RECONCILIATION -->
+  <!-- 4. PASSENGERS & FREIGHT / BAGS RECONCILIATION (1:1 Power Apps Y:3758..5560) -->
   <div class="card">
     <div class="card-header">
       <h3 class="cp-section-title"><i class="fas fa-users"></i> 3. Passengers, Freight &amp; Bags Reconciliation</h3>
@@ -198,45 +290,45 @@
 
     <div class="sio-grid-auto-compact">
       <div class="form-group">
-        <label for="dalPasajerosTransito">Through Passengers on Aircraft</label>
-        <input type="number" id="dalPasajerosTransito" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadPasajerosTransito ?? 0 %>">
+        <label for="dalPasajerosTransito">Through passengers on aircraft:</label>
+        <input type="number" id="dalPasajerosTransito" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadPasajerosTransito ?? 0 %>" placeholder="Cant. Pasajeros">
       </div>
       <div class="form-group">
-        <label for="dalPasajerosSalientes">Passengers on Departing Aircraft</label>
-        <input type="number" id="dalPasajerosSalientes" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadPasajerosSalientes ?? 0 %>">
+        <label for="dalPasajerosSalientes">Number of passengers on departing aircraft:</label>
+        <input type="number" id="dalPasajerosSalientes" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadPasajerosSalientes ?? 0 %>" placeholder="Cant. Pasajeros">
       </div>
       <div class="form-group">
-        <label for="dalPasajerosPerdieronVuelo">Passengers Missing Flight</label>
-        <input type="text" id="dalPasajerosPerdieronVuelo" class="form-control" inputmode="numeric" maxlength="50" value="<%= det.PasajerosPerdieronVuelo ?? '0' %>">
+        <label for="dalPasajerosPerdieronVuelo">Number of passengers missing flight:</label>
+        <input type="number" id="dalPasajerosPerdieronVuelo" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= missingCountVal %>" placeholder="Cant. Pasajeros">
       </div>
-      <div class="form-group">
-        <label for="dalNombresPasajerosPerdieron">Names of Passengers Missing Flight</label>
-        <input type="text" id="dalNombresPasajerosPerdieron" class="form-control" maxlength="300" placeholder="Opcional (si aplica)">
+      <div class="form-group sio-grid-span-2">
+        <label for="dalNombresPasajerosPerdieron">Names of passengers missing flight:</label>
+        <textarea id="dalNombresPasajerosPerdieron" class="form-control" rows="2" maxlength="300" placeholder="Ingrese los nombres separados por coma (Opcional)"><%= missingNamesVal %></textarea>
       </div>
 
       <div class="form-group">
-        <label for="dalPiezasAceptadas">Pieces of Freight Accepted</label>
-        <input type="number" id="dalPiezasAceptadas" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadPiezasAceptadas ?? 0 %>">
+        <label for="dalPiezasAceptadas">Pieces of freight accepted:</label>
+        <input type="number" id="dalPiezasAceptadas" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadPiezasAceptadas ?? 0 %>">
       </div>
       <div class="form-group">
-        <label for="dalPiezasCargadas">Pieces of Freight Loaded</label>
-        <input type="number" id="dalPiezasCargadas" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadPiezasCargadas ?? 0 %>">
+        <label for="dalPiezasCargadas">Pieces of freight loaded:</label>
+        <input type="number" id="dalPiezasCargadas" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadPiezasCargadas ?? 0 %>">
       </div>
       <div class="form-group">
-        <label for="dalEqFacturados">Number of Bags Checked In</label>
-        <input type="number" id="dalEqFacturados" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadEqFacturados ?? 0 %>">
+        <label for="dalEqFacturados">Number of bags checked in:</label>
+        <input type="number" id="dalEqFacturados" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadEqFacturados ?? 0 %>">
       </div>
       <div class="form-group">
-        <label for="dalEqCargadas">Number of Bags Loaded</label>
-        <input type="number" id="dalEqCargadas" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadEqCargadas ?? 0 %>">
+        <label for="dalEqCargadas">Number of bags loaded:</label>
+        <input type="number" id="dalEqCargadas" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadEqCargadas ?? 0 %>">
       </div>
       <div class="form-group">
-        <label for="dalEqRetirados">Number of Bags Off Loaded</label>
-        <input type="number" id="dalEqRetirados" class="form-control" min="0" step="1" inputmode="numeric" value="<%= det.CantidadEqRetirados ?? 0 %>">
+        <label for="dalEqRetirados">Number of bags off loaded:</label>
+        <input type="number" id="dalEqRetirados" class="form-control" min="0" step="1" inputmode="numeric" data-numeric-only="true" value="<%= det.CantidadEqRetirados ?? 0 %>">
       </div>
       <div class="form-group">
-        <label for="dalEqCoincidePasajero">Bags Off Loaded Match Missing Pax?</label>
-        <select id="dalEqCoincidePasajero" class="form-control" data-no-searchable="true">
+        <label for="dalEqCoincidePasajero">Did bags removed match missing pax?</label>
+        <select id="dalEqCoincidePasajero" class="form-control" data-searchable="true" data-search-placeholder="Seleccione YES / NO...">
           <option value="YES" <%= (det.EqCoincidePasajero === undefined || isTrue(det.EqCoincidePasajero)) ? 'selected' : '' %>>YES</option>
           <option value="NO" <%= (det.EqCoincidePasajero !== undefined && !isTrue(det.EqCoincidePasajero)) ? 'selected' : '' %>>NO</option>
         </select>
@@ -247,14 +339,14 @@
   <!-- 5. SUPERVISOR, DL REPRESENTATIVE & FIRMAS DIGITALES -->
   <div class="card">
     <div class="card-header">
-      <h3 class="cp-section-title"><i class="fas fa-signature"></i> 4. Guard Supervisor &amp; DL Representative Signatures</h3>
+      <h3 class="cp-section-title"><i class="fas fa-signature"></i> 4. Guard Sup. Signature &amp; DL Agent</h3>
     </div>
 
     <div class="sio-grid-split">
       <div>
         <div class="form-group sio-mb-14">
-          <label for="dalSupervisor"><i class="fas fa-user-tie"></i> Guard Supervisor (LoginSEC) <span class="sio-required-star">*</span></label>
-          <select id="dalSupervisor" class="form-control" required data-search-placeholder="Buscar supervisor por nombre, código o puesto...">
+          <label for="dalSupervisor"><i class="fas fa-user-tie"></i> GUARD SUP. SIGNATURE (LoginSEC) <span class="sio-required-star">*</span></label>
+          <select id="dalSupervisor" class="form-control" required data-searchable="true" data-placeholder="-- Seleccione Supervisor --" data-search-placeholder="Buscar supervisor por nombre, código o puesto...">
             <option value="">-- Seleccione Supervisor --</option>
             <% supCatalogo.forEach(sup => { %>
               <option
@@ -285,12 +377,12 @@
 
       <div>
         <div class="form-group sio-mb-14">
-          <label for="dalNombreAgenteDelta"><i class="fas fa-user-check"></i> DL Representative Name <span class="sio-required-star">*</span></label>
-          <input type="text" id="dalNombreAgenteDelta" class="form-control" maxlength="150" value="<%= det.NombreAgenteDelta || '' %>" placeholder="Representante Delta Air Lines" required>
+          <label for="dalNombreAgenteDelta"><i class="fas fa-user-check"></i> DL. AGENT: <span class="sio-required-star">*</span></label>
+          <input type="text" id="dalNombreAgenteDelta" class="form-control" maxlength="150" value="<%= det.NombreAgenteDelta || '' %>" placeholder="Designado de DELTA" required>
         </div>
 
         <div class="dl-sig-toolbar">
-          <label class="dl-sig-label" for="dalCanvasFirmaDLAgent">DL Representative Signature</label>
+          <label class="dl-sig-label" for="dalCanvasFirmaDLAgent">DL Representative Signature (Opcional)</label>
           <button type="button" id="btnLimpiarFirmaDLAgentDAL" class="btn btn-secondary sio-btn-xs">
             <i class="fas fa-eraser"></i> Limpiar
           </button>
@@ -308,7 +400,7 @@
       <i class="fas fa-eye"></i> Vista Preliminar (Formato Oficial <%= vuelo.operador %>)
     </button>
     <button type="button" id="btnGuardarDefinitivoDAL" class="btn btn-primary sio-btn-action-primary">
-      <i class="fas fa-save"></i> <%= esNuevo ? 'Guardar Formato Definitivo' : 'Actualizar Formato Definitivo' %>
+      <i class="fas fa-save"></i> <%= esNuevo ? 'Crear Formato' : 'Actualizar Formato' %>
     </button>
   </div>
 </form>

@@ -3,6 +3,8 @@
  * Estándar LAATS — 100% compatible con Helmet CSP y validación estricta de 2 capas.
  */
 document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+
   const form = document.getElementById('formCapturaDAL');
   const stateEl = document.getElementById('dalInitialStateJson');
   if (!form || !stateEl) return;
@@ -37,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   form.addEventListener('keydown', (e) => {
-    const isEnter = (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13)
+    const isEnter = (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13 || e.key === 'Next' || e.key === 'Go')
       && !e.isComposing && e.keyCode !== 229;
     if (!isEnter || e.target?.tagName !== 'INPUT') return;
     const inputs = Array.from(form.querySelectorAll('input.form-control:not([readonly]):not([disabled]):not([type="hidden"])'));
@@ -74,6 +76,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const sSup = val('dalScreenerSup');
     const evaluadores = [s1, s2, s3, sSup].filter(Boolean).join(', ');
     const nombreGuardia = val('dalNombreGuardia');
+    const nombreGuardia2 = val('dalNombreGuardia2');
+    const bagsEscortedSig = val('dalBagsEscortedSig') || val('dalNombreGuardiaEscolta');
+    const nombreGuardia3 = val('dalNombreGuardia3');
+    const cargoCheckedSig = val('dalCargoCheckedSig') || nombreGuardia3;
+    const nombreAgentes = val('dalNombreAgentes');
+    const nombreGuardiaEscolta = val('dalNombreGuardiaEscolta');
+
+    const missingCount = val('dalPasajerosPerdieronVuelo') || '0';
+    const missingNames = val('dalNombresPasajerosPerdieron');
+    const pasajerosPerdieronPersist = missingNames
+      ? `${missingCount} - ${missingNames}`
+      : missingCount;
 
     return {
       fecha: val('dalFecha').substring(0, 10),
@@ -90,15 +104,20 @@ document.addEventListener('DOMContentLoaded', () => {
       nombreGuardia,
       cantidadEqGuardia: intVal('dalCantidadEqGuardia'),
       cantidadMaletas: intVal('dalCantidadMaletas'),
-      nombreGuardia2: val('dalNombreGuardia2'),
+      nombreGuardia2,
+      bagsEscortedSig,
       cantidadPiezasManifiesto: intVal('dalCantidadPiezasManifiesto'),
-      nombreGuardia3: val('dalNombreGuardia3'),
-      nombreAgentes: val('dalNombreAgentes'),
-      nombreGuardiaEscolta: val('dalNombreGuardiaEscolta'),
+      nombreGuardia3,
+      cargoCheckedSig,
+      nombreAgentes,
+      cargoEscortedBakSig: nombreAgentes,
+      nombreGuardiaEscolta,
+      cargoEscortedAircraftSig: nombreGuardiaEscolta,
       cantidadPasajerosTransito: intVal('dalPasajerosTransito'),
       cantidadPasajerosSalientes: intVal('dalPasajerosSalientes'),
-      pasajerosPerdieronVuelo: val('dalPasajerosPerdieronVuelo') || '0',
-      nombresPasajerosPerdieron: val('dalNombresPasajerosPerdieron'),
+      pasajerosPerdieronVuelo: pasajerosPerdieronPersist,
+      missingCount,
+      nombresPasajerosPerdieron: missingNames,
       cantidadPiezasAceptadas: intVal('dalPiezasAceptadas'),
       cantidadPiezasCargadas: intVal('dalPiezasCargadas'),
       cantidadEqFacturados: intVal('dalEqFacturados'),
@@ -109,7 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
       supervisorNombre,
       nombreAgenteDelta: val('dalNombreAgenteDelta'),
       guardSig1: nombreGuardia,
-      guardSig3: nombreGuardia,
+      guardSig3: nombreGuardia3,
       firmaGuardSup: (padGuardSup && !padGuardSup.isEmpty()) ? padGuardSup.toDataURL() : '',
       firmaDLAgent: (padDLAgent && !padDLAgent.isEmpty()) ? padDLAgent.toDataURL() : ''
     };
@@ -126,18 +145,16 @@ document.addEventListener('DOMContentLoaded', () => {
           element: document.getElementById('dalScreener1'),
           required: true,
           type: 'string',
-          getValue: () => {
-            const items = [val('dalScreener1'), val('dalScreener2'), val('dalScreener3'), val('dalScreenerSup')].filter(Boolean);
-            return items.join(', ');
-          },
+          getValue: () => [val('dalScreener1'), val('dalScreener2'), val('dalScreener3')].filter(Boolean).join(', '),
           requiredMessage: 'Debe ingresar al menos un Screener.'
         },
-        { field: 'nombreGuardia', label: 'Guard Name (Q2)', element: document.getElementById('dalNombreGuardia'), required: true, type: 'string', maxLength: 150 },
-        { field: 'nombreGuardia2', label: 'Guard Name (Q3)', element: document.getElementById('dalNombreGuardia2'), required: true, type: 'string', maxLength: 150 },
-        { field: 'nombreGuardia3', label: 'Guard Name (Q4)', element: document.getElementById('dalNombreGuardia3'), required: true, type: 'string', maxLength: 150 },
-        { field: 'nombreAgentes', label: 'Agents at Gate (Q5)', element: document.getElementById('dalNombreAgentes'), required: true, type: 'string', maxLength: 250 },
-        { field: 'nombreGuardiaEscolta', label: 'Escort Guard Name (Q6)', element: document.getElementById('dalNombreGuardiaEscolta'), required: true, type: 'string', maxLength: 150 },
-        { field: 'nombreAgenteDelta', label: 'DL Representative Name', element: document.getElementById('dalNombreAgenteDelta'), required: true, type: 'string', maxLength: 150 }
+        { field: 'nombreGuardia', label: 'GUARD SIGNATURE (Ticket Counter)', element: document.getElementById('dalNombreGuardia'), required: true, type: 'string', maxLength: 150 },
+        { field: 'nombreGuardia2', label: 'GUARD SIGNATURE (Make-Up Area)', element: document.getElementById('dalNombreGuardia2'), required: true, type: 'string', maxLength: 150 },
+        { field: 'nombreGuardia3', label: 'GUARD SIGNATURE (Forward BIN)', element: document.getElementById('dalNombreGuardia3'), required: true, type: 'string', maxLength: 150 },
+        { field: 'nombreAgentes', label: 'Cargo escorted to BAK make-up area', element: document.getElementById('dalNombreAgentes'), required: true, type: 'string', maxLength: 250 },
+        { field: 'nombreGuardiaEscolta', label: 'Cargo escorted to aircraft', element: document.getElementById('dalNombreGuardiaEscolta'), required: true, type: 'string', maxLength: 150 },
+        { field: 'supervisorLoginId', label: 'GUARD SUP. SIGNATURE', element: document.getElementById('dalSupervisor'), required: true, type: 'integer', min: 1 },
+        { field: 'nombreAgenteDelta', label: 'DL. AGENT', element: document.getElementById('dalNombreAgenteDelta'), required: true, type: 'string', maxLength: 150 }
       ],
       rowElements: [],
       rowRules: [],
@@ -197,6 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
               nombreGuardia3: document.getElementById('dalNombreGuardia3'),
               nombreAgentes: document.getElementById('dalNombreAgentes'),
               nombreGuardiaEscolta: document.getElementById('dalNombreGuardiaEscolta'),
+              supervisorLoginId: document.getElementById('dalSupervisor'),
               nombreAgenteDelta: document.getElementById('dalNombreAgenteDelta')
             }
           });
@@ -248,4 +266,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnVistaPreliminarDAL')?.addEventListener('click', () => enviarFormato(false));
   document.getElementById('btnGuardarDefinitivoDAL')?.addEventListener('click', () => enviarFormato(true));
+
+  window.SioOfflineManager?.registerStateAdapter?.('format:dal', {
+    capture: () => ({ nombresPasajerosPerdieron: val('dalNombresPasajerosPerdieron') }),
+    restore: () => {},
+    reset: () => {}
+  });
 });

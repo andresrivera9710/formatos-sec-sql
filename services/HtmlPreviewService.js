@@ -892,7 +892,7 @@ class HtmlPreviewService {
       const oirsaRaw = String(cecData.nombreOirsa ?? cecDbComp.NombreOirsa ?? '').trim();
       const oirsaTiaRaw = String(cecData.tiaOirsa ?? cecDbComp.TIAOirsa ?? '').trim();
       const combPartsRaw = String(cecDbComp.NombreCombustible || '').split(/[,/]/).map(s => s.trim());
-      const combTiaRaw = String(cecDbComp.TIACombustible || '').split(/[,/]/).map(s => s.trim());
+      const combTiaRaw = String(cecDbComp.TIACombustible || '').split(/[,/.]/).map(s => s.trim());
       const pilCombRaw = String(cecData.pilotoCombustible ?? combPartsRaw[0] ?? '').trim();
       const ayCombRaw = String(cecData.ayudanteCombustible ?? combPartsRaw[1] ?? '').trim();
       const tPilCombRaw = String(cecData.tiaPilotoCombustible ?? combTiaRaw[0] ?? '').trim();
@@ -1000,27 +1000,29 @@ class HtmlPreviewService {
                 : (embDelta.EquipajePuerta ?? cecDbComp.EquipajePuerta ?? 0))
         ) || 0;
         const totalEqEmbarque = eqMostrador + eqPuertaDelta;
-        const blankCells = (count) => Array.from({ length: count }, () => `<td style='border: 1px solid black; height: 18px; width: 7%;'></td>`).join('');
+        const embBlankCells = (count) => Array.from({ length: count }, () => `<td style='border: 1px solid black; text-align: center; height: 18px; width: 6%; font-size: 11px; font-weight: bold;'></td>`).join('');
+        const desBlankCells = (count) => Array.from({ length: count }, () => `<td style='border: 1px solid black; text-align: center; height: 18px; font-size: 11px; font-weight: bold;'></td>`).join('');
+        const desEmptyRow = `<tr><td style='border: 1px solid black; height: 18px;'></td>${Array.from({ length: 11 }, () => `<td style='border: 1px solid black;'></td>`).join('')}</tr>`;
 
-        tablaEmbarqueOut = `<table style='width: 100%; border-collapse: collapse; font-family: Segoe UI, Arial, sans-serif; font-size: 10px;'><tbody>` +
-          `<tr><td colspan='4' style='border: 1px solid black; height: 18px; font-weight: bold; padding-left: 5px; text-align: left; width: 32%;'>EQUIPAJE MOSTRADOR</td><td style='border: 1px solid black; height: 18px; text-align: center; font-weight: bold; width: 8%;'>${eqMostrador}</td>${blankCells(7)}<td style='border: none; width: 11%;'></td></tr>` +
-          `<tr><td colspan='4' style='border: 1px solid black; height: 18px; font-weight: bold; padding-left: 5px; text-align: left;'>EQUIPAJE POR PUERTA</td><td style='border: 1px solid black; height: 18px; text-align: center; font-weight: bold;'>${eqPuertaDelta}</td>${blankCells(7)}<td style='border: none;'></td></tr>` +
-          `<tr><td colspan='4' style='border: 1px solid black; height: 18px; font-weight: bold; padding-left: 5px; text-align: left;'>CARGA:</td><td style='border: 1px solid black; height: 18px; text-align: center; font-weight: bold;'>${cargaDelta}</td>${blankCells(7)}<td style='border: none;'></td></tr>` +
-          `<tr>${blankCells(12)}<td style='border: none;'></td></tr>` +
-          `<tr>${blankCells(12)}<td style='border: none;'></td></tr>` +
-          `<tr>${blankCells(12)}<td style='border: none;'></td></tr>` +
-          `<tr>${blankCells(12)}<td style='border: 1px solid black; height: 18px; text-align: left; padding-left: 4px; font-weight: bold; background-color: #f8fafc;'>TOTAL EQ.: ${totalEqEmbarque}</td></tr>` +
-          `<tr>${blankCells(12)}<td style='border: 1px solid black; height: 18px; text-align: left; padding-left: 4px; font-weight: bold; background-color: #f8fafc;'>TOTAL CARGA: ${cargaDelta}</td></tr>` +
+        // Réplica 1:1 de scrDELTA.pa.yaml (ControlEquipajeCompartimientoDL — 8 filas Embarque, CARGA: en fila 5)
+        tablaEmbarqueOut = `<table style='width: 100%; border-collapse: collapse; margin-bottom: 10px;'><tbody>` +
+          `<tr><td style='border: 1px solid black; font-weight: bold; font-size: 9px; width: 22%; padding: 2px;'>EQUIPAJE MOSTRADOR</td><td style='border: 1px solid black; text-align: center; height: 18px; width: 6%; font-size: 11px; font-weight: bold;'>${eqMostrador}</td>${embBlankCells(9)}<td colspan='2' style='border: 1px solid black;'></td></tr>` +
+          `<tr><td style='border: 1px solid black; font-weight: bold; font-size: 9px; width: 22%; padding: 2px;'>EQUIPAJE POR PUERTA</td><td style='border: 1px solid black; text-align: center; height: 18px; width: 6%; font-size: 11px; font-weight: bold;'>${eqPuertaDelta}</td>${embBlankCells(9)}<td colspan='2' style='border: 1px solid black;'></td></tr>` +
+          `<tr><td style='border: 1px solid black; width: 22%;'></td>${embBlankCells(10)}<td colspan='2' style='border: 1px solid black;'></td></tr>` +
+          `<tr><td style='border: 1px solid black; width: 22%;'></td>${embBlankCells(10)}<td colspan='2' style='border: 1px solid black;'></td></tr>` +
+          `<tr><td style='border: 1px solid black; font-weight: bold; font-size: 9px; width: 22%; padding: 2px;'>CARGA:</td><td style='border: 1px solid black; text-align: center; height: 18px; width: 6%; font-size: 11px; font-weight: bold;'>${cargaDelta}</td>${embBlankCells(9)}<td colspan='2' style='border: 1px solid black;'></td></tr>` +
+          `<tr><td style='border: 1px solid black; width: 22%;'></td>${embBlankCells(10)}<td colspan='2' style='border: 1px solid black;'></td></tr>` +
+          `<tr><td style='border: 1px solid black; width: 22%;'></td>${embBlankCells(10)}<td colspan='2' style='border: 1px solid black; text-align: left; font-weight: bold; font-size: 9px; padding: 2px;'>TOTAL EQ.: ${totalEqEmbarque}</td></tr>` +
+          `<tr><td style='border: 1px solid black; width: 22%;'></td>${embBlankCells(10)}<td colspan='2' style='border: 1px solid black; text-align: left; font-weight: bold; font-size: 9px; padding: 2px;'>TOTAL CARGA: ${cargaDelta}</td></tr>` +
           `</tbody></table>`;
 
+        // Réplica 1:1 de scrDELTA.pa.yaml (6 filas Desembarque, TOTAL EQ. en fila 1 y TOTAL CARGA en fila 3)
         const totalEqDesembarqueDelta = eqRecp + carrRecp;
-        tablaDesembarqueOut = `<table style='width: 100%; border-collapse: collapse; font-family: Segoe UI, Arial, sans-serif; font-size: 10px;'><tbody>` +
-          `<tr><td colspan='4' style='border: 1px solid black; height: 18px; font-weight: bold; padding-left: 5px; text-align: left; width: 32%;'>EQUIPAJES</td><td style='border: 1px solid black; height: 18px; text-align: center; font-weight: bold; width: 8%;'>${eqRecp}</td>${blankCells(7)}</tr>` +
-          `<tr><td colspan='4' style='border: 1px solid black; height: 18px; font-weight: bold; padding-left: 5px; text-align: left;'>CARRUAJES</td><td style='border: 1px solid black; height: 18px; text-align: center; font-weight: bold;'>${carrRecp}</td>${blankCells(7)}</tr>` +
-          `<tr><td colspan='4' style='border: 1px solid black; height: 18px; font-weight: bold; padding-left: 5px; text-align: left;'>CARGA</td><td style='border: 1px solid black; height: 18px; text-align: center; font-weight: bold;'>${cargRecp}</td>${blankCells(6)}<td style='border: 1px solid black; height: 18px; text-align: left; padding-left: 4px; font-weight: bold; width: 11%; background-color: #f8fafc;'>TOTAL EQ.: ${totalEqDesembarqueDelta}</td></tr>` +
-          `<tr>${blankCells(11)}<td style='border: 1px solid black; height: 18px; text-align: left; padding-left: 4px; font-weight: bold; width: 11%; background-color: #f8fafc;'>TOTAL CARGA: ${cargRecp}</td></tr>` +
-          `<tr>${blankCells(12)}</tr>` +
-          `<tr>${blankCells(12)}</tr>` +
+        tablaDesembarqueOut = `<table style='width: 100%; border-collapse: collapse; margin-bottom: 10px;'><tbody>` +
+          `<tr><td style='border: 1px solid black; font-weight: bold; font-size: 9px; width: 22%; padding: 2px;'>EQUIPAJES</td><td style='border: 1px solid black; text-align: center; height: 18px; width: 6%; font-size: 11px; font-weight: bold;'>${eqRecp}</td>${embBlankCells(9)}<td style='border: 1px solid black; font-weight: bold; font-size: 9px; width: 18%; padding: 2px;'>TOTAL EQ.: ${totalEqDesembarqueDelta}</td></tr>` +
+          `<tr><td style='border: 1px solid black; font-weight: bold; font-size: 9px; padding: 2px;'>CARRUAJES</td><td style='border: 1px solid black; text-align: center; height: 18px; font-size: 11px; font-weight: bold;'>${carrRecp}</td>${desBlankCells(9)}<td style='border: 1px solid black; font-weight: bold; font-size: 9px; padding: 2px;'></td></tr>` +
+          `<tr><td style='border: 1px solid black; font-weight: bold; font-size: 9px; padding: 2px;'>CARGA</td><td style='border: 1px solid black; text-align: center; height: 18px; font-size: 11px; font-weight: bold;'>${cargRecp}</td>${desBlankCells(9)}<td style='border: 1px solid black; font-weight: bold; font-size: 9px; padding: 2px;'>TOTAL CARGA: ${cargRecp}</td></tr>` +
+          `${desEmptyRow}${desEmptyRow}${desEmptyRow}` +
           `</tbody></table>`;
       }
 
@@ -1438,7 +1440,7 @@ class HtmlPreviewService {
         TiaSecurity: cllData.tiaSecurity || sharedTia,
         FirmaLD: pickRepoSig('firmaLD', cllData.firmaLD),
         AgenteLD: deltaAgentName,
-        TiaLD: (preferPersisted ? (deltaTiaFromSplit || cllData.tiaLD) : (cllData.tiaLD || deltaTiaFromSplit)) || sharedTia
+        TiaLD: (preferPersisted ? (deltaTiaFromSplit || cllData.tiaLD) : (cllData.tiaLD || deltaTiaFromSplit)) || ''
       };
     }
 
@@ -1533,10 +1535,14 @@ class HtmlPreviewService {
         hydrated
       ) || supervisor || agente || '';
       const missingVal = String(pickDal(dalData.pasajerosPerdieronVuelo, dalDb.PasajerosPerdieronVuelo, '0')).trim() || '0';
+      const missingDash = missingVal.match(/^(\d+)\s*-\s*(.+)$/);
+      const missingCountOut = dalData.missingCount !== undefined && dalData.missingCount !== ''
+        ? String(dalData.missingCount)
+        : (missingDash ? missingDash[1] : missingVal);
 
       return {
         Flight: vueloNo,
-        Route: dalData.route || `${vuelo.origen || 'GUA'} - ${vuelo.destino || 'ATL'}`,
+        Route: dalData.route || `${vuelo.destino || vuelo.Destino || 'ATL'}`,
         AC: matricula,
         Date: HtmlPreviewService.formatDDMMYYYY(fechaItiVuelo || dalData.fecha || fechaRaw),
         XRayYesNo: isTrue(revXRay) ? 'YES' : 'NO',
@@ -1552,14 +1558,14 @@ class HtmlPreviewService {
         BagsEscortedSig: dalData.bagsEscortedSig || guardEscolta || guard2,
         BagsLoadedForward: pickDal(dalData.cantidadEqGuardia, dalDb.CantidadEqGuardia, 0),
         CargoLoadedForward: pickDal(dalData.cantidadMaletas, dalDb.CantidadMaletas, 0),
-        GuardSig3: dalData.guardSig3 || guard1,
+        GuardSig3: dalData.guardSig3 || guard3 || guard1,
         CargoManifested: pickDal(dalData.cantidadPiezasManifiesto, dalDb.CantidadPiezasManifiesto, 0),
         CargoCheckedSig: dalData.cargoCheckedSig || guard3,
         CargoEscortedBakSig: dalData.cargoEscortedBakSig || agentesGate,
         CargoEscortedAircraftSig: dalData.cargoEscortedAircraftSig || guardEscolta,
         ThroughPassengers: pickDal(dalData.cantidadPasajerosTransito, dalDb.CantidadPasajerosTransito, 0),
         DepartingPassengers: pickDal(dalData.cantidadPasajerosSalientes, dalDb.CantidadPasajerosSalientes, 0),
-        MissingPassengers: missingVal,
+        MissingPassengers: missingCountOut,
         NamesMissingPassengers: dalData.nombresPasajerosPerdieron || missingVal,
         FreightAccepted: pickDal(dalData.cantidadPiezasAceptadas, dalDb.CantidadPiezasAceptadas, 0),
         FreightLoaded: pickDal(dalData.cantidadPiezasCargadas, dalDb.CantidadPiezasCargadas, 0),

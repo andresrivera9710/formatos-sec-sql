@@ -2351,18 +2351,196 @@ async function runSignatureRepositoryChecks() {
       assert(formatoErJs.includes(lbl), `formato-er.js debe incluir ${lbl} para tarjetas móviles legibles`);
     }
 
-    // 5.4 Auditoría CSP cero estilos inline + tarjetas móviles en los 5 módulos dedicados DELTA
-    for (const deltaEjs of ['formato_rx.ejs', 'formato_cll.ejs', 'formato_sp.ejs', 'formato_dal.ejs', 'formato_sel.ejs']) {
+    // 5.4 Auditoría CSP cero estilos inline + tarjetas móviles en los 7 módulos dedicados DELTA (incl. dl-er y dl-cec)
+    for (const deltaEjs of ['formato_rx.ejs', 'formato_cll.ejs', 'formato_sp.ejs', 'formato_dal.ejs', 'formato_sel.ejs', 'formato_dl_er.ejs', 'formato_dl_cec.ejs']) {
       const src = fs.readFileSync(path.join(ROOT_DIR, 'views', 'partials', deltaEjs), 'utf8');
       assert(!/\sstyle\s*=/i.test(src), `views/partials/${deltaEjs} no debe contener estilos inline (Helmet CSP)`);
     }
-    for (const deltaJs of ['formato-rx.js', 'formato-cll.js', 'formato-sp.js']) {
+    for (const deltaJs of ['formato-rx.js', 'formato-cll.js', 'formato-sp.js', 'formato-dl-er.js']) {
       const src = fs.readFileSync(path.join(ROOT_DIR, 'public', 'js', deltaJs), 'utf8');
       assert(!/\sstyle\s*=/i.test(src), `public/js/${deltaJs} no debe inyectar estilos inline (Helmet CSP)`);
       assert(src.includes('data-label='), `public/js/${deltaJs} debe incluir atributos data-label para tarjetas móviles`);
     }
+    const dlErEjs = fs.readFileSync(path.join(ROOT_DIR, 'views', 'partials', 'formato_dl_er.ejs'), 'utf8');
+    assert(!dlErEjs.includes('erInputSecuencia'), 'formato_dl_er.ejs no debe incluir campo Secuencia (1:1 ControlEquipajeAVSECD)');
+    assert(dlErEjs.includes('Hora de Inicio:') && dlErEjs.includes('Agente de seguridad DL durante la inspección:'), 'formato_dl_er.ejs debe usar etiquetas exactas de Power Apps DELTA');
+    assert(dlErEjs.includes('<select') && dlErEjs.includes('id="erInputAgenteSeguridad"'), 'formato_dl_er.ejs debe usar SioSearchableSelect (LoginSEC) para Agente DL');
+    const dlErJs = fs.readFileSync(path.join(ROOT_DIR, 'public', 'js', 'formato-dl-er.js'), 'utf8');
+    assert(dlErJs.includes("registerStateAdapter?.('format:er'"), 'formato-dl-er.js debe registrar adaptador offline format:er');
+
+    const dlCecEjs = fs.readFileSync(path.join(ROOT_DIR, 'views', 'partials', 'formato_dl_cec.ejs'), 'utf8');
+    assert(!dlCecEjs.includes('cecCorreos') && !dlCecEjs.includes('cecCantidadSinEtiqueta') && !dlCecEjs.includes('cecTablaMatriz'), 'formato_dl_cec.ejs no debe incluir Correos, Dañados ni matriz 10-col de AMX');
+    assert(dlCecEjs.includes('cecEquipajeMostrador') && dlCecEjs.includes('cecEquipajePuerta') && dlCecEjs.includes('cecCargaEmbarqueDelta'), 'formato_dl_cec.ejs debe incluir los 3 campos EmbarqueDelta');
+    const dlCecJs = fs.readFileSync(path.join(ROOT_DIR, 'public', 'js', 'formato-dl-cec.js'), 'utf8');
+    assert(!/\sstyle\s*=/i.test(dlCecJs), 'public/js/formato-dl-cec.js no debe inyectar estilos inline (Helmet CSP)');
+    assert(dlCecJs.includes("registerStateAdapter?.('format:cec'"), 'formato-dl-cec.js debe registrar adaptador offline format:cec');
+
+    // 5.4b Eliminación de bloqueo "Matrícula Obligatoria" para DELTA y AVIANCA (permite entrar con matrícula pendiente)
+    const appJsMatriculaSrc = fs.readFileSync(path.join(ROOT_DIR, 'public', 'js', 'app.js'), 'utf8');
+    assert(!appJsMatriculaSrc.includes('Matrícula Obligatoria'), 'public/js/app.js no debe bloquear selección de operaciones DELTA/AVIANCA por matrícula pendiente');
+    const opCtrlMatriculaSrc = fs.readFileSync(path.join(ROOT_DIR, 'controllers', 'OperacionesController.js'), 'utf8');
+    assert(!opCtrlMatriculaSrc.includes('debe ingresar la matrícula y datos necesarios'), 'OperacionesController.js no debe retornar 400 al seleccionar DELTA/AVIANCA con matrícula pendiente');
+
+    // 5.4c Validación estricta 1:1 DELTA CEC (compAbierto/compCerrado obligatorios + unidades y TIAs numéricos)
+    const DlValidationService = require(path.join(ROOT_DIR, 'services', 'FormatoValidationService'));
+    const dlUserMock = { empleadoId: 1848, usuario: 'ANDRES RIVERA', puesto: 'SUPERVISOR' };
+    const vueloDeltaCec = { itinerarioId: 39523, novuelo: '1830/1831', operador: 'DELTA', Matricula: '', FechaItinerado: '2026-01-01' };
+    const invalidDlCec = DlValidationService.validarControlCEC(
+      {
+        formatoId: 'dl-cec',
+        itinerarioId: 39523,
+        guardar: true,
+        datos: {
+          fecha: '2026-01-01',
+          horaInicio: '11:17',
+          supervisorNombre: 'ANDRES RIVERA',
+          agenteNombre: 'ANDRES RIVERA',
+          compartimiento: 2,
+          compAbierto: '',
+          compCerrado: '',
+          noUnidadCombustible: 'ABC',
+          equipajeMostrador: 83,
+          equipajePuerta: 7,
+          cargaEmbarqueDelta: 182
+        }
+      },
+      dlUserMock,
+      vueloDeltaCec
+    );
+    assert.strictEqual(invalidDlCec.valido, false, 'dl-cec sin compAbierto/compCerrado o con unidad no numérica debe rechazarse');
+    const validDlCec = DlValidationService.validarControlCEC(
+      {
+        formatoId: 'dl-cec',
+        itinerarioId: 39523,
+        guardar: true,
+        datos: {
+          fecha: '2026-01-01',
+          horaInicio: '11:17',
+          supervisorNombre: 'ANDRES RIVERA',
+          agenteNombre: 'ANDRES RIVERA',
+          compartimiento: 2,
+          compAbierto: '15:45',
+          compCerrado: '17:04',
+          tiaOirsa: '102',
+          tiaPilotoCombustible: '043',
+          noUnidadCombustible: '77',
+          noUnidadCocinas: '0',
+          equipaje: 193,
+          carruajes: 0,
+          carga: 0,
+          equipajeMostrador: 83,
+          equipajePuerta: 7,
+          cargaEmbarqueDelta: 182
+        }
+      },
+      dlUserMock,
+      vueloDeltaCec
+    );
+    assert.strictEqual(validDlCec.valido, true, `dl-cec válido falló: ${validDlCec.message}`);
+    assert.strictEqual(validDlCec.normalized.equipajeMostrador, 83);
+    assert.strictEqual(validDlCec.normalized.equipajePuerta, 7);
+    assert.strictEqual(validDlCec.normalized.cargaEmbarqueDelta, 182);
+
     const cllJsSrc = fs.readFileSync(path.join(ROOT_DIR, 'public', 'js', 'formato-cll.js'), 'utf8');
     assert(cllJsSrc.includes('agenteDeltaPersist'), 'formato-cll.js debe concatenar agenteDelta + tiaLD al persistir en dbo.EncabezadoCLL');
+    assert(!cllJsSrc.includes('tiaLD: tiaLd || tiaSec'), 'formato-cll.js no debe copiar TiaSecurity en TiaLD cuando esté vacío');
+
+    // 5.4d Auditoría 1:1 Power Apps + Searchable Select + TIA numérico para los 5 formatos exclusivos DELTA
+    for (const fName of ['formato_sel.ejs', 'formato_sp.ejs', 'formato_dal.ejs', 'formato_rx.ejs']) {
+      const fSrc = fs.readFileSync(path.join(ROOT_DIR, 'views', 'partials', fName), 'utf8');
+      assert(fSrc.includes('data-searchable="true"'), `${fName} debe activar SioSearchableSelect (data-searchable="true")`);
+    }
+    const invalidRxTia = DlValidationService.validarControlRX(
+      {
+        formatoId: 'dl-rx',
+        itinerarioId: 39523,
+        guardar: true,
+        datos: {
+          rxPayload: {
+            fecha: '2026-01-01',
+            horaInicio: '08:00',
+            supervisorEmpleadoId: 1848,
+            personalSAG: [{ Nombre: 'Juan', Id: 'ABC-1' }],
+            personalLaats: [{ EmpleadoId: 1848, Nombre: 'ANDRES RIVERA', Id: '9710' }]
+          }
+        }
+      },
+      dlUserMock,
+      vueloDeltaCec
+    );
+    assert.strictEqual(invalidRxTia.valido, false, 'dl-rx debe rechazar No. ID / TIA no numérico');
+    const validRxOptionalTimes = DlValidationService.validarControlRX(
+      {
+        formatoId: 'dl-rx',
+        itinerarioId: 39523,
+        guardar: true,
+        datos: {
+          rxPayload: {
+            fecha: '2026-01-01',
+            horaInicio: '08:00',
+            supervisorEmpleadoId: 1848,
+            personalSAG: [{ Nombre: 'Juan Perez', Id: '12345' }],
+            personalLaats: [{ EmpleadoId: 1848, Nombre: 'ANDRES RIVERA', Id: '9710' }]
+          }
+        }
+      },
+      dlUserMock,
+      vueloDeltaCec
+    );
+    assert.strictEqual(validRxOptionalTimes.valido, true, `dl-rx con horarios operativos opcionales falló: ${validRxOptionalTimes.message}`);
+
+    const invalidCllTia = DlValidationService.validarControlCLL(
+      {
+        formatoId: 'dl-cll',
+        itinerarioId: 39523,
+        guardar: true,
+        datos: {
+          cllPayload: {
+            fecha: '2026-01-01',
+            agenteSeguridad: 'ANDRES RIVERA',
+            agenteDelta: 'CARLOS',
+            agenteTIA: 'TIA-ABC',
+            registros: [{ Guia: '006-12345', Contenido: 'TEXTILES', Piezas: 4, BIN: 'BIN 1' }]
+          }
+        }
+      },
+      dlUserMock,
+      vueloDeltaCec
+    );
+    assert.strictEqual(invalidCllTia.valido, false, 'dl-cll debe rechazar TIA no numérico');
+
+    const invalidSelNoArr = DlValidationService.validarControlSEL(
+      {
+        formatoId: 'dl-sel',
+        itinerarioId: 39523,
+        guardar: true,
+        datos: {
+          selPayload: {
+            fecha: '2026-01-01',
+            aircraftArrivedTime: '',
+            supervisorLoginId: 1,
+            horaCierreFila: '07:30',
+            cantidadPasajerosFila: '10',
+            horaChequeadoFila: '07:45',
+            primerEqRevisada: '07:50',
+            ultimoEqRevisado: '08:10',
+            primerEqPuerta: '08:00',
+            ultimoEqPuerta: '08:20',
+            cantidadPasajerosEmbarque: '08:25',
+            horaInicioEmbarque: '08:30',
+            horaUltimoAbandona: '09:00',
+            horaDescargaEqCarga: '08:15',
+            horaInicioEqCarga: '08:20',
+            horaPuertasCerradasCar: '09:10',
+            horaPuertasCerradasCab: '09:15',
+            horaInicioRodajeNave: '09:22'
+          }
+        }
+      },
+      dlUserMock,
+      vueloDeltaCec
+    );
+    assert.strictEqual(invalidSelNoArr.valido, false, 'dl-sel sin Arrival Time debe rechazarse (1:1 Power Apps)');
 
     // 5.5 Auditoría CSP cero estilos inline + tarjetas móviles + validación correcta en ara-cfr
     const formatoCfrEjs = fs.readFileSync(path.join(ROOT_DIR, 'views', 'partials', 'formato_cfr.ejs'), 'utf8');
