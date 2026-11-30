@@ -854,8 +854,10 @@ class FormatoValidationService {
     const supervisorEmpleadoId = String(cp.supervisorEmpleadoId ?? '').trim();
     const arriboDelVuelo = FormatoValidationService.normalizarHora(cp.arriboDelVuelo || vueloSesion?.ata || '00:00');
     const horaAsegurado = FormatoValidationService.normalizarHora(cp.horaAsegurado);
-    const tractoristaEmpleadoId = String(cp.tractoristaEmpleadoId ?? '').trim();
-    const maquinariaEquipoId = String(cp.maquinariaEquipoId ?? '').trim();
+    const tractoristaRaw = String(cp.tractoristaEmpleadoId ?? '').trim();
+    const tractoristaEmpleadoId = tractoristaRaw === '0' ? '' : tractoristaRaw;
+    const maquinariaRaw = String(cp.maquinariaEquipoId ?? '').trim();
+    const maquinariaEquipoId = maquinariaRaw === '0' ? '' : maquinariaRaw;
     const registrosRaw = Array.isArray(cp.registros) ? cp.registros : [];
 
     const pendientesSalida = registrosRaw.filter(r => !r?.HoraSalida || String(r.HoraSalida).trim() === '');
@@ -1016,8 +1018,10 @@ class FormatoValidationService {
     const desacoplePasarela = FormatoValidationService.normalizarHora(ciec.desacoplePasarela);
     const pushBack = FormatoValidationService.normalizarHora(ciec.pushBack);
     const despegue = FormatoValidationService.normalizarHora(ciec.despegue);
-    const tractoristaEmpleadoId = String(ciec.tractoristaEmpleadoId ?? '').trim();
-    const maquinariaEquipoId = String(ciec.maquinariaEquipoId ?? '').trim();
+    const tractoristaRaw = String(ciec.tractoristaEmpleadoId ?? '').trim();
+    const tractoristaEmpleadoId = tractoristaRaw === '0' ? '' : tractoristaRaw;
+    const maquinariaRaw = String(ciec.maquinariaEquipoId ?? '').trim();
+    const maquinariaEquipoId = maquinariaRaw === '0' ? '' : maquinariaRaw;
     const observaciones = String(ciec.observaciones || '').trim();
 
     let alerosIds = [];

@@ -1641,6 +1641,11 @@ async function runUnitChecks() {
           fecha: '2026-01-01',
           horaInicio: '08:00',
           supervisorEmpleadoId: 289,
+          tractoristaEmpleadoId: 0,
+          maquinariaEquipoId: 0,
+          nombreTractoristaDelta: 'Ever Hernandez',
+          tractoristaDelta: 'SR4',
+          nombreAlerosDelta: 'Jose Alvarez, Ervin Tiul',
           registros: [
             { Nombre: 'ana maría castillo', NoTIA: '412', Empresa: 'DGAC (Operaciones)', HoraIngreso: '08:05', Motivo: 'Inspección', HoraSalida: '08:25' },
             { Nombre: 'luis gómez', NoTIA: '413', Empresa: 'catering externo gua', HoraIngreso: '08:10', Motivo: 'Abastecimiento', HoraSalida: '08:30' }
@@ -1651,7 +1656,33 @@ async function runUnitChecks() {
     userMock,
     { itinerarioId: 39901, FechaItinerado: '2026-01-01' }
   );
-  assert.strictEqual(cpDeltaOk.valido, true, 'dl-cp debe aceptar empresas fijas DELTA y empresas externas vía OTROS');
+  assert.strictEqual(cpDeltaOk.valido, true, 'dl-cp debe aceptar empresas fijas DELTA, campos texto de PushBack y tractoristaEmpleadoId=0');
+  assert.strictEqual(cpDeltaOk.normalized.tractoristaId, 0, 'dl-cp sin combo de tractorista debe normalizar tractoristaId=0');
+  assert.strictEqual(cpDeltaOk.normalized.maquinariaEquipoId, 0, 'dl-cp sin combo de maquinaria debe normalizar maquinariaEquipoId=0');
+
+  const cpAmxMaqSinTractorista = FormatoValidationService.validarControlCP(
+    {
+      formatoId: 'amx-cp',
+      itinerarioId: 39901,
+      datos: {
+        cpPayload: {
+          fecha: '2026-01-01',
+          horaInicio: '08:00',
+          supervisorEmpleadoId: 289,
+          tractoristaEmpleadoId: 0,
+          maquinariaEquipoId: 12,
+          registros: []
+        }
+      }
+    },
+    userMock,
+    { itinerarioId: 39901, FechaItinerado: '2026-01-01' }
+  );
+  assert.strictEqual(cpAmxMaqSinTractorista.valido, false, 'amx-cp con No. Unidad asignado y tractoristaEmpleadoId=0 debe exigir Tractorista');
+  assert(
+    cpAmxMaqSinTractorista.message.includes('Debe seleccionar al Tractorista cuando asigna un No. Unidad'),
+    'amx-cp debe mostrar mensaje claro cuando falta Tractorista con No. Unidad asignado'
+  );
   assert.strictEqual(cpDeltaOk.normalized.registros[0].Nombre, 'ANA MARÍA CASTILLO', 'dl-cp debe transformar Nombre a MAYÚSCULAS en backend');
   assert.strictEqual(cpDeltaOk.normalized.registros[0].Empresa, 'DGAC (Operaciones)', 'dl-cp debe conservar intacta la opción fija DGAC (Operaciones)');
   assert.strictEqual(cpDeltaOk.normalized.registros[1].Empresa, 'CATERING EXTERNO GUA', 'dl-cp debe normalizar a MAYÚSCULAS la empresa externa ingresada vía OTROS');
