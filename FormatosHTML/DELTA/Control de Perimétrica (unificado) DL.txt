@@ -10,7 +10,7 @@
         .page { background-color: white; width: 210mm; min-height: 297mm; height: auto; padding: 5mm; margin: 10mm auto; }
         .inner-frame { border: 2px solid black; padding: 0mm 8mm 6mm 8mm; min-height: 287mm; height: auto; display: flex; flex-direction: column; }
         .header { display: flex; align-items: center; margin-top: 2mm; margin-bottom: 2mm; }
-        .logo { height: 22mm; width: auto; }
+        .logo { height: 29mm; width: auto; object-fit: contain; }
         .title-container { height: 9mm; background-color: #d1d1d1; border: 1.5px solid black; text-align: center; display: flex; align-items: center; justify-content: center; margin-top: 0; margin-bottom: 4mm; }
         .title-text { margin: 0; font-size: 13pt; font-style: italic; font-weight: bold; text-transform: uppercase; }
         .info-section { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm 10mm; margin-bottom: 3mm; }

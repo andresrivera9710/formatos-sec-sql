@@ -26,7 +26,7 @@
             height: 297mm; 
             max-height: 297mm;
             background: white; 
-            padding: 12mm 15mm 10mm 15mm; 
+            padding: 10mm 15mm 9mm 15mm; 
             display: flex; 
             flex-direction: column; 
             justify-content: space-between; 
@@ -44,12 +44,13 @@
             display: flex;
             justify-content: flex-start;
             align-items: center;
-            margin-bottom: 12px;
+            margin-bottom: 6px;
             margin-left: 5px;
         }
         .logo {
-            height: 26mm; 
+            height: 33mm; 
             width: auto;
+            object-fit: contain;
         }
 
         /* CAJA DEL TÍTULO CENTRAL */

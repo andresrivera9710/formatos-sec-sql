@@ -115,6 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const FIELD_MAP = {
     aircraftArrivedTime: 'selAircraftArrivedTime',
+    guard: 'selGuard',
     supervisorLoginId: 'selSupervisor',
     horaCierreFila: 'selHoraCierreFila',
     cantidadPasajerosFila: 'selCantidadPasajerosFila',
@@ -262,9 +263,26 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnVistaPreliminarSEL')?.addEventListener('click', () => enviarFormato(false));
   document.getElementById('btnGuardarDefinitivoSEL')?.addEventListener('click', () => enviarFormato(true));
 
+  const initialGuardVal = val('selGuard');
+  const initialReceiverVal = val('selReceiverName');
+
   window.SioOfflineManager?.registerStateAdapter?.('format:sel', {
-    capture: () => ({ receiverName: val('selReceiverName') }),
-    restore: () => {},
-    reset: () => {}
+    capture: () => ({
+      guard: val('selGuard'),
+      receiverName: val('selReceiverName')
+    }),
+    restore: (saved) => {
+      if (!saved || typeof saved !== 'object') return;
+      const guardEl = document.getElementById('selGuard');
+      const recEl = document.getElementById('selReceiverName');
+      if (guardEl && typeof saved.guard === 'string') guardEl.value = saved.guard;
+      if (recEl && typeof saved.receiverName === 'string') recEl.value = saved.receiverName;
+    },
+    reset: () => {
+      const guardEl = document.getElementById('selGuard');
+      const recEl = document.getElementById('selReceiverName');
+      if (guardEl) guardEl.value = initialGuardVal;
+      if (recEl) recEl.value = initialReceiverVal;
+    }
   });
 });

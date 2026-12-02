@@ -1265,12 +1265,20 @@ class FormatoValidationService {
       { field: 'supervisorEmpleadoId', label: 'Supervisor de Seguridad', type: 'integer', required: true, min: 1 }
     ];
 
-    if (requerirFirmas) {
+    const ccoFirmaPresente = Boolean(firmaCCO);
+    if (requerirFirmas || ccoFirmaPresente) {
       headerRules.push(
-        { field: 'firmaCCO', label: 'Firma Digital CCO', type: 'signature', required: true },
-        { field: 'firmaAgente', label: 'Firma Digital Agente de Seguridad', type: 'signature', required: true },
-        { field: 'firmaSupervisor', label: 'Firma Digital Supervisor de Seguridad', type: 'signature', required: true }
+        { field: 'firmaCCO', label: 'Firma Digital CCO', type: 'signature', required: true, requiredMessage: 'Debe capturar una Firma Digital CCO válida.' },
+        { field: 'firmaAgente', label: 'Firma Digital Agente de Seguridad', type: 'signature', required: true, requiredMessage: 'Cuando existe la firma de CCO, la Firma Digital del Agente de Seguridad es obligatoria para emitir y enviar el formato.' },
+        { field: 'firmaSupervisor', label: 'Firma Digital Supervisor de Seguridad', type: 'signature', required: true, requiredMessage: 'Cuando existe la firma de CCO, la Firma Digital del Supervisor de Seguridad es obligatoria para emitir y enviar el formato.' }
       );
+    } else {
+      if (firmaAgente) {
+        headerRules.push({ field: 'firmaAgente', label: 'Firma Digital Agente de Seguridad', type: 'signature', required: false });
+      }
+      if (firmaSupervisor) {
+        headerRules.push({ field: 'firmaSupervisor', label: 'Firma Digital Supervisor de Seguridad', type: 'signature', required: false });
+      }
     }
 
     const revRaw = Array.isArray(mecd.revisiones)
@@ -1988,9 +1996,11 @@ class FormatoValidationService {
     const horaPuertasCerradasCab = FormatoValidationService.normalizarHora(sel.horaPuertasCerradasCab);
     const horaInicioRodajeNave = FormatoValidationService.normalizarHora(sel.horaInicioRodajeNave);
     const observaciones = String(sel.observaciones || '').trim();
+    const guardText = String(sel.guard ?? '').trim();
 
     const headerRules = [
       { field: 'aircraftArrivedTime', label: 'Arrival Time (TIME)', type: 'time', required: true },
+      { field: 'guard', label: 'GUARD', type: 'string', required: false, maxLength: 150 },
       { field: 'supervisorLoginId', label: 'Supervisor (SIGNATURE OF SUPERVISOR)', type: 'integer', required: true, min: 1 },
       { field: 'horaCierreFila', label: '1. Passenger Line Closed (Hora)', type: 'time', required: true },
       { field: 'cantidadPasajerosFila', label: '2. Number of Passengers in Line', type: 'integer', required: true, min: 0 },
@@ -2013,6 +2023,7 @@ class FormatoValidationService {
     const esq = FormatoValidationService.validarEsquemaFormato({
       headerData: {
         aircraftArrivedTime,
+        guard: guardText,
         supervisorLoginId: supervisorLoginIdStr,
         horaCierreFila,
         cantidadPasajerosFila,

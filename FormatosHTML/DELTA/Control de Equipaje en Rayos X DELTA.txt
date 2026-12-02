@@ -50,17 +50,19 @@
       vertical-align: middle;
     }
     .logo-cell {
-      width: 32%;
+      width: 35%;
       text-align: left;
     }
     .logo-img {
-      max-height: 48px;
-      max-width: 180px;
+      max-height: 66px;
+      max-width: 245px;
+      width: auto;
+      height: auto;
       object-fit: contain;
       display: block;
     }
     .title-banner {
-      width: 68%;
+      width: 65%;
       background-color: #b0b3b5;
       text-align: center;
       font-weight: bold;

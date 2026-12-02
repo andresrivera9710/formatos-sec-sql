@@ -157,15 +157,15 @@
         <input type="text" id="dalScreener3" class="form-control" maxlength="120" value="<%= evalParts[2] || '' %>" placeholder="Ingrese el tercer nombre">
       </div>
       <div class="form-group">
-        <label for="dalScreenerSup">SUP: <i class="fas fa-lock input-lock-icon" title="Agente autenticado en sesión (Solo lectura)"></i></label>
-        <input type="text" id="dalScreenerSup" class="form-control input-locked" maxlength="120" value="<%= supLockedVal %>" readonly tabindex="-1">
+        <label for="dalScreenerSup">SUP:</label>
+        <input type="text" id="dalScreenerSup" class="form-control" maxlength="120" value="<%= supLockedVal %>" placeholder="Ingrese el nombre del supervisor" autocomplete="off">
       </div>
     </div>
 
     <div class="sio-grid-auto sio-mt-14">
       <div class="form-group">
         <label for="dalNombreGuardia">GUARD SIGNATURE (Ticket Counter / Belt): <span class="sio-required-star">*</span></label>
-        <input type="text" id="dalNombreGuardia" class="form-control" maxlength="150" value="<%= det.NombreGuardia || '' %>" placeholder="Ingrese el nombre" required>
+        <input type="text" id="dalNombreGuardia" class="form-control" maxlength="150" value="<%= det.NombreGuardia || '' %>" placeholder="Ingrese el nombre del guardia" autocomplete="off" required>
       </div>
     </div>
   </div>

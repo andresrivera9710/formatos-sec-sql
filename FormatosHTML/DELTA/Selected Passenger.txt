@@ -25,15 +25,17 @@
             margin-bottom: 12px;
         }
 
-        .logo-area { width: 30%; }
+        .logo-area { width: 32%; }
         .header-logo {
-            height: 55px;
+            height: 74px;
+            width: auto;
+            max-width: 100%;
             object-fit: contain;
             object-position: left;
         }
 
         .title-area {
-            width: 40%;
+            width: 38%;
             text-align: center;
         }
         .main-title {
@@ -216,9 +218,9 @@
                 </table>
             </div>
 
-            <!-- ÁREA SUPERVISOR (SIN FIRMA, SOLO NOMBRE) -->
+            <!-- ÁREA AGENTE LAATS (SIN FIRMA, SOLO NOMBRE) -->
             <div class="supervisor-area">
-                <span style="white-space: nowrap; padding-bottom: 2px;">SUPERVISOR LAATS:</span>
+                <span style="white-space: nowrap; padding-bottom: 2px;">AGENTE LAATS:</span>
                 <div class="supervisor-wrapper">
                     <div class="supervisor-name">
                         @{body('Parse_JSON_12')?['NombreSupervisor']}

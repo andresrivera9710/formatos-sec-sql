@@ -10,7 +10,10 @@ const FormatosService = require('../services/FormatosService');
 const HtmlPreviewService = require('../services/HtmlPreviewService');
 const SharePointService = require('../services/SharePointService');
 const SharePointSyncQueueService = require('../services/SharePointSyncQueueService');
+const EmailService = require('../services/EmailService');
 const { resolveDepartmentId } = require('../middlewares/auth');
+
+const BLANK_SIG_IMG = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 class FormatosController {
   /**
@@ -297,6 +300,17 @@ class FormatosController {
               usuarioRegistro: req.session?.user?.usuario || null,
               isOfflineSync
             });
+
+            if (formatoId === 'amx-mecd') {
+              resultado.email = await FormatosController._dispatchMecdEmailIfEligible({
+                vuelo,
+                encabezadoId: targetEncId,
+                fileName: builtHtml.fileName,
+                htmlContent: builtHtml.htmlContent,
+                vars: builtHtml.vars || {},
+                usuarioRegistro: req.session?.user?.usuario || null
+              });
+            }
           }
         } else if (formatoId.endsWith('-cp')) {
           const basePreview = (esPersistido && hydrated && hydrated.cpState)
@@ -346,7 +360,8 @@ class FormatosController {
           documentoNombre: resultado.documentoNombre || null,
           documentoTitulo: resultado.documentoTitulo || null,
           firmasRepo: resultado.firmasRepo || null,
-          sharepoint: resultado.sharepoint || null
+          sharepoint: resultado.sharepoint || null,
+          email: resultado.email || null
         };
       }
 
@@ -770,6 +785,68 @@ class FormatosController {
       user: req.session.user,
       doc
     });
+  }
+  static _hasValidSignatureDataUrl(val) {
+    const s = String(val || '').trim();
+    if (!s || s === BLANK_SIG_IMG || s.length < 80) return false;
+    return /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(s);
+  }
+
+  /**
+   * Dispara el correo corporativo del formato "Equipajes en mal estado y carga dañada" (amx-mecd)
+   * ÚNICAMENTE cuando la firma de CCO esté presente y las 3 firmas requeridas sean válidas.
+   * Nunca lanza excepción para no interrumpir la persistencia en Azure SQL / IndexedDB.
+   */
+  static async _dispatchMecdEmailIfEligible({
+    vuelo = {},
+    encabezadoId = null,
+    fileName = '',
+    htmlContent = '',
+    vars = {},
+    usuarioRegistro = null
+  } = {}) {
+    try {
+      const hasFirmaCCO = FormatosController._hasValidSignatureDataUrl(vars?.FirmaCCO);
+      if (!hasFirmaCCO) {
+        return {
+          sent: false,
+          skipped: true,
+          reason: 'CCO_SIGNATURE_ABSENT',
+          message: 'La firma de CCO no está registrada; no se dispara envío de correo.'
+        };
+      }
+
+      const hasFirmaAgente = FormatosController._hasValidSignatureDataUrl(vars?.FirmaAgente);
+      const hasFirmaSupervisor = FormatosController._hasValidSignatureDataUrl(vars?.FirmaSupervisor);
+      if (!hasFirmaAgente || !hasFirmaSupervisor) {
+        return {
+          sent: false,
+          skipped: true,
+          reason: 'INCOMPLETE_SIGNATURES',
+          message: 'Las 3 firmas requeridas (CCO, Agente y Supervisor) deben estar válidas para enviar el correo.'
+        };
+      }
+
+      return await EmailService.sendMecdReportEmail({
+        vuelo,
+        encabezadoId,
+        fileName,
+        htmlContent,
+        vars,
+        ccoNombre: vars?.NombreCCO || '',
+        agenteNombre: vars?.NombreAgente || '',
+        supervisorNombre: vars?.NombreSupervisor || '',
+        usuarioRegistro
+      });
+    } catch (err) {
+      console.error('[MECD EMAIL DISPATCH ERROR]', err);
+      return {
+        sent: false,
+        skipped: false,
+        code: err?.code || 'EMAIL_DISPATCH_ERROR',
+        error: err.message
+      };
+    }
   }
 }
 

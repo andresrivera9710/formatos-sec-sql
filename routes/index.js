@@ -10,6 +10,7 @@ const AuthController = require('../controllers/AuthController');
 const OperacionesController = require('../controllers/OperacionesController');
 const FormatosController = require('../controllers/FormatosController');
 const SharePointController = require('../controllers/SharePointController');
+const EmailController = require('../controllers/EmailController');
 
 const { requireAuth, verifyHoneypot, requireRole } = require('../middlewares/auth');
 const { loginLimiter, apiLimiter } = require('../middlewares/rateLimiter');
@@ -60,6 +61,10 @@ router.get('/api/sharepoint/files/download', apiLimiter, SharePointController.ap
 router.delete('/api/sharepoint/files', apiLimiter, requireRole(['SUPERVISOR']), SharePointController.apiDeleteItem);
 router.get('/api/sharepoint/pendientes', apiLimiter, SharePointController.apiListQueue);
 router.post('/api/sharepoint/pendientes/procesar', apiLimiter, SharePointController.apiFlushQueue);
+
+// API de Diagnóstico de Correo Electrónico Corporativo (Microsoft Entra ID / Microsoft Graph Mail.Send)
+router.get('/api/email/status', apiLimiter, EmailController.apiStatus);
+router.get('/api/email/test', apiLimiter, EmailController.apiTestConnection);
 
 module.exports = router;
 

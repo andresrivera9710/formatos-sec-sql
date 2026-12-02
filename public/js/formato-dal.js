@@ -267,9 +267,32 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnVistaPreliminarDAL')?.addEventListener('click', () => enviarFormato(false));
   document.getElementById('btnGuardarDefinitivoDAL')?.addEventListener('click', () => enviarFormato(true));
 
+  const initialScreenerSup = val('dalScreenerSup');
+  const initialNombreGuardia = val('dalNombreGuardia');
+  const initialMissingNames = val('dalNombresPasajerosPerdieron');
+
   window.SioOfflineManager?.registerStateAdapter?.('format:dal', {
-    capture: () => ({ nombresPasajerosPerdieron: val('dalNombresPasajerosPerdieron') }),
-    restore: () => {},
-    reset: () => {}
+    capture: () => ({
+      screenerSup: val('dalScreenerSup'),
+      nombreGuardia: val('dalNombreGuardia'),
+      nombresPasajerosPerdieron: val('dalNombresPasajerosPerdieron')
+    }),
+    restore: (saved) => {
+      if (!saved || typeof saved !== 'object') return;
+      const supEl = document.getElementById('dalScreenerSup');
+      const guardEl = document.getElementById('dalNombreGuardia');
+      const missEl = document.getElementById('dalNombresPasajerosPerdieron');
+      if (supEl && typeof saved.screenerSup === 'string') supEl.value = saved.screenerSup;
+      if (guardEl && typeof saved.nombreGuardia === 'string') guardEl.value = saved.nombreGuardia;
+      if (missEl && typeof saved.nombresPasajerosPerdieron === 'string') missEl.value = saved.nombresPasajerosPerdieron;
+    },
+    reset: () => {
+      const supEl = document.getElementById('dalScreenerSup');
+      const guardEl = document.getElementById('dalNombreGuardia');
+      const missEl = document.getElementById('dalNombresPasajerosPerdieron');
+      if (supEl) supEl.value = initialScreenerSup;
+      if (guardEl) guardEl.value = initialNombreGuardia;
+      if (missEl) missEl.value = initialMissingNames;
+    }
   });
 });

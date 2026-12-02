@@ -396,6 +396,25 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  function getSignatureStatus() {
+    const repoFirmas = window.SioSignatureRepoClient?.getRepoState?.()?.firmas || {};
+    const hasSig = (canvasId, key) => {
+      const pad = signaturePads[canvasId];
+      if (pad && !pad.isEmpty()) return true;
+      return Boolean(repoFirmas?.[key]?.locked && repoFirmas?.[key]?.dataUrl);
+    };
+    return {
+      firmaCCO: hasSig('mecdCanvasFirmaCCO', 'firmaCCO'),
+      firmaAgente: hasSig('mecdCanvasFirmaAgente', 'firmaAgente'),
+      firmaSupervisor: hasSig('mecdCanvasFirmaSupervisor', 'firmaSupervisor')
+    };
+  }
+
+  function getSignatureBoxByCanvasId(canvasId) {
+    const canvas = document.getElementById(canvasId);
+    return canvas ? (canvas.closest('.signature-box') || canvas) : null;
+  }
+
   function validarFormularioFrontend() {
     Validator?.clearValidationErrors(form);
     const errors = [];
@@ -424,6 +443,29 @@ document.addEventListener('DOMContentLoaded', () => {
         message: 'Debe capturar al menos 1 registro en Revisión, Maleta Con Firma o Maleta Sin Firma.',
         element: inputRevControl
       });
+    }
+
+    // Validación obligatoria de las 3 firmas cuando existe la Firma de CCO (para emitir y enviar el correo oficial)
+    const sigStatus = getSignatureStatus();
+    if (sigStatus.firmaCCO) {
+      if (!sigStatus.firmaAgente) {
+        const boxAg = getSignatureBoxByCanvasId('mecdCanvasFirmaAgente');
+        Validator?.markElementInvalid(boxAg);
+        errors.push({
+          label: 'Firma Agente de Seguridad',
+          message: 'Para cerrar y enviar el reporte con Firma CCO, debe capturar también la firma del Agente de Seguridad.',
+          element: boxAg
+        });
+      }
+      if (!sigStatus.firmaSupervisor) {
+        const boxSup = getSignatureBoxByCanvasId('mecdCanvasFirmaSupervisor');
+        Validator?.markElementInvalid(boxSup);
+        errors.push({
+          label: 'Firma Supervisor de Seguridad',
+          message: 'Para cerrar y enviar el reporte con Firma CCO, debe capturar también la firma del Supervisor de Seguridad.',
+          element: boxSup
+        });
+      }
     }
 
     if (errors.length > 0) {
@@ -480,6 +522,9 @@ document.addEventListener('DOMContentLoaded', () => {
               agenteLoginSecId: selectAgente,
               supervisorEmpleadoId: selectSupervisor,
               supervisorLoginSecId: selectSupervisor,
+              firmaCCO: getSignatureBoxByCanvasId('mecdCanvasFirmaCCO'),
+              firmaAgente: getSignatureBoxByCanvasId('mecdCanvasFirmaAgente'),
+              firmaSupervisor: getSignatureBoxByCanvasId('mecdCanvasFirmaSupervisor'),
               detalles: inputRevControl
             }
           });
@@ -516,11 +561,20 @@ document.addEventListener('DOMContentLoaded', () => {
         window.SioSignatureRepoClient?.applyRepoState?.(json.firmasRepo);
       }
 
+      const emailInfo = json.email || null;
+      let mensajeGuardado = json.mensaje || json.message || 'Formato de Equipajes en Mal Estado guardado correctamente.';
+      if (emailInfo?.sent) {
+        const dest = Array.isArray(emailInfo.to) && emailInfo.to.length > 0 ? emailInfo.to.join(', ') : 'jefaturacco@laats.net';
+        mensajeGuardado += ` Además, se envió el documento oficial en PDF a ${dest}.`;
+      } else if (emailInfo && !emailInfo.sent && !emailInfo.skipped) {
+        console.warn('[MECD EMAIL WARNING]', emailInfo.code, emailInfo.error);
+      }
+
       await Swal.fire({
         icon: 'success',
         title: '¡Formato Guardado!',
-        text: json.mensaje || json.message || 'Formato de Equipajes en Mal Estado guardado correctamente.',
-        timer: 1100,
+        text: mensajeGuardado,
+        timer: emailInfo?.sent ? 2000 : 1100,
         showConfirmButton: false
       });
 

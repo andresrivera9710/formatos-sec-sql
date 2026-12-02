@@ -3035,6 +3035,192 @@ async function runSignatureRepositoryChecks() {
       assert.strictEqual(resilientRes.uploaded, false);
       assert(resilientRes.error && resilientRes.error.includes('Simulated Graph Outage'));
       console.log('  ✔ Servicio y API SharePoint (Entra OAuth2, ruta dinámica, bloqueo PENDIENTE y resiliencia) verificados offline.');
+
+      // 7. Validar etiqueta AGENTE LAATS en Selected Passenger (dl-sp), logos agrandados en los 9 formatos DELTA,
+      //    desbloqueo de campos GUARD en DAL/SEL y servicio de correo MECD con validación de 3 firmas + disparo exclusivo por Firma CCO.
+      const testUser = { usuario: 'TEST_USER', nombreCompleto: 'TEST USER', loginId: 1, empleadoId: 100 };
+      const FormatoValidationService = require(path.join(ROOT_DIR, 'services', 'FormatoValidationService'));
+      const HtmlPreviewService = require(path.join(ROOT_DIR, 'services', 'HtmlPreviewService'));
+      const spTplRaw = fs.readFileSync(path.join(ROOT_DIR, 'FormatosHTML', 'DELTA', 'Selected Passenger.txt'), 'utf8');
+      assert(spTplRaw.includes('AGENTE LAATS:'), 'Selected Passenger.txt debe mostrar AGENTE LAATS:');
+      assert(!spTplRaw.includes('SUPERVISOR LAATS:'), 'Selected Passenger.txt no debe conservar SUPERVISOR LAATS:');
+
+      const spRendered = HtmlPreviewService.renderHtmlPreview({
+        formatoId: 'dl-sp',
+        vars: HtmlPreviewService.buildAeromexicoOtherData({
+          formatoId: 'dl-sp',
+          formDatos: { spPayload: { fecha: '2026-01-01', supervisorNombre: 'CARLOS PEREZ', registros: [{ Apellido: 'DOE', Nombre: 'JOHN', SeleccionSPId: 1, Asiento: '12A', BCN: '101', NombreAgente: 'AGENTE1' }] } },
+          vuelo: { novuelo: '1830/1831', Matricula: 'N695DL', FechaItinerado: '2026-01-01' },
+          user: testUser
+        }),
+        documentTitle: '1830_1831_N695DL_Selected Passenger_PRELIMINAR'
+      });
+      assert(spRendered.includes('AGENTE LAATS:') && !spRendered.includes('SUPERVISOR LAATS:'), 'Render oficial dl-sp debe usar AGENTE LAATS:');
+
+      const deltaLogoAssertions = [
+        ['Cargo Loading Log.txt', /height:\s*58px/],
+        ['Control de Equipaje en Rayos X DELTA.txt', /max-height:\s*66px/],
+        ['Control de Equipaje en Revisión AVSEC SGDAIA Banda de Salida (rayos x) DL.txt', /height:\s*74px/],
+        ['Control de Equipajes en Compartimentos DL.txt', /height:\s*56px/],
+        ['Control de Perimétrica (unificado) DL.txt', /height:\s*29mm/],
+        ['Control Ingreso y Egreso Cabina DL.txt', /height:\s*29mm/],
+        ['Daily Activity Log.txt', /height:\s*29mm/],
+        ['Selected Passenger.txt', /height:\s*74px/],
+        ['Sequence of Events Log.txt', /height:\s*33mm/]
+      ];
+      for (const [tplFile, regex] of deltaLogoAssertions) {
+        const rawTpl = fs.readFileSync(path.join(ROOT_DIR, 'FormatosHTML', 'DELTA', tplFile), 'utf8');
+        assert(regex.test(rawTpl), `Logo ampliado proporcionalmente faltante en DELTA/${tplFile}`);
+      }
+
+      const dalViewRaw = fs.readFileSync(path.join(ROOT_DIR, 'views', 'partials', 'formato_dal.ejs'), 'utf8');
+      const selViewRaw = fs.readFileSync(path.join(ROOT_DIR, 'views', 'partials', 'formato_sel.ejs'), 'utf8');
+      assert(!/id="dalScreenerSup"[^>]*input-locked/.test(dalViewRaw) && !/id="dalScreenerSup"[^>]*readonly/.test(dalViewRaw), 'dalScreenerSup en formato_dal.ejs debe ser editable sin readonly ni input-locked');
+      assert(!/id="dalNombreGuardia"[^>]*input-locked/.test(dalViewRaw) && !/id="dalNombreGuardia"[^>]*readonly/.test(dalViewRaw), 'dalNombreGuardia en formato_dal.ejs debe ser editable sin readonly ni input-locked');
+      assert(!/id="selGuard"[^>]*input-locked/.test(selViewRaw) && !/id="selGuard"[^>]*readonly/.test(selViewRaw), 'selGuard en formato_sel.ejs debe ser editable sin readonly ni input-locked');
+
+      const dummySigB = `data:image/png;base64,${Buffer.from('SIGNATURE_TEST_BYTES_FOR_MECD_EMAIL_VERIFICATION_2026_LAATS_SEC_1234567890').toString('base64')}`;
+      const baseMecdBody = {
+        formatoId: 'amx-mecd',
+        itinerarioId: 39901,
+        datos: {
+          fecha: '2026-01-01',
+          ccoEmpleadoId: 101,
+          agenteEmpleadoId: 202,
+          supervisorEmpleadoId: 303,
+          revision: [{ Control: '12', Colilla: '9988' }],
+          conFirma: [],
+          sinFirma: []
+        }
+      };
+
+      // Sin firma CCO -> permite guardar normalmente y NO envía correo
+      const mecdSinCcoVal = FormatoValidationService.validarEquipajeMECD(baseMecdBody, testUser, { itinerarioId: 39901, FechaItinerado: '2026-01-01' });
+      assert.strictEqual(mecdSinCcoVal.valido, true, 'MECD sin firma CCO debe permitirse guardar normalmente');
+
+      // Con firma CCO pero faltando firma Agente/Supervisor -> DEBE rechazar validación
+      const mecdSoloCcoVal = FormatoValidationService.validarEquipajeMECD({
+        ...baseMecdBody,
+        datos: { ...baseMecdBody.datos, firmaCCO: dummySigB }
+      }, testUser, { itinerarioId: 39901, FechaItinerado: '2026-01-01' });
+      assert.strictEqual(mecdSoloCcoVal.valido, false, 'MECD con firma CCO pero sin las otras 2 firmas debe fallar validación');
+      assert(mecdSoloCcoVal.errors.some(e => e.field === 'firmaAgente') && mecdSoloCcoVal.errors.some(e => e.field === 'firmaSupervisor'), 'Debe reportar faltantes firmaAgente y firmaSupervisor');
+
+      // Con las 3 firmas válidas -> pasa validación
+      const mecd3FirmasVal = FormatoValidationService.validarEquipajeMECD({
+        ...baseMecdBody,
+        datos: { ...baseMecdBody.datos, firmaCCO: dummySigB, firmaAgente: dummySigB, firmaSupervisor: dummySigB }
+      }, testUser, { itinerarioId: 39901, FechaItinerado: '2026-01-01' });
+      assert.strictEqual(mecd3FirmasVal.valido, true, 'MECD con las 3 firmas válidas debe pasar validación');
+
+      // Pruebas offline de EmailService + PdfGeneratorService + FormatosController._dispatchMecdEmailIfEligible
+      const EmailService = require(path.join(ROOT_DIR, 'services', 'EmailService'));
+      const PdfGeneratorService = require(path.join(ROOT_DIR, 'services', 'PdfGeneratorService'));
+      const mailEnvKeys = ['EMAIL_ENABLED', 'EMAIL_SENDER', 'MECD_EMAIL_TO', 'MECD_EMAIL_BCC', 'PDF_ENGINE'];
+      const savedMailEnv = {};
+      for (const k of mailEnvKeys) savedMailEnv[k] = process.env[k];
+      try {
+        process.env.EMAIL_ENABLED = 'true';
+        delete process.env.EMAIL_SENDER;
+        delete process.env.MECD_EMAIL_TO;
+        delete process.env.MECD_EMAIL_BCC;
+        process.env.PDF_ENGINE = 'pdfkit';
+        EmailService.clearCaches();
+
+        // Verificar remitente por defecto secpwr@laats.net
+        assert.strictEqual(EmailService.getConfig().sender, 'secpwr@laats.net', 'El remitente por defecto debe ser secpwr@laats.net');
+
+        let mailFetchCalls = 0;
+        let sentMailPayload = null;
+        const fakeJwtWithMailSend = `eyJhbGciOiJSUzI1NiJ9.${Buffer.from(JSON.stringify({ roles: ['Sites.ReadWrite.All', 'Mail.Send'] })).toString('base64url')}.sig`;
+
+        global.fetch = async (url, opts = {}) => {
+          mailFetchCalls += 1;
+          if (String(url).includes('oauth2/v2.0/token')) {
+            return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: fakeJwtWithMailSend, expires_in: 3600 }) };
+          }
+          if (String(url).includes('/users/secpwr%40laats.net/sendMail')) {
+            sentMailPayload = JSON.parse(opts.body || '{}');
+            return { ok: true, status: 202, text: async () => '' };
+          }
+          return { ok: false, status: 404, text: async () => 'Not Found' };
+        };
+
+        // Caso 1: Sin firma CCO -> NO debe llamar a Graph ni enviar correo
+        const skipNoCco = await FormatosController._dispatchMecdEmailIfEligible({
+          vuelo: { operador: 'AEROMEXICO', novuelo: '671', Matricula: 'XA-AMX', FechaItinerado: '2026-01-01', nocorrelativo: 5501 },
+          encabezadoId: 77,
+          fileName: '671_XA-AMX_Equipajes en mal estado y carga dañada_77.html',
+          htmlContent: '<html><body>MECD</body></html>',
+          vars: { FirmaCCO: '', FirmaAgente: dummySigB, FirmaSupervisor: dummySigB }
+        });
+        assert.strictEqual(skipNoCco.sent, false);
+        assert.strictEqual(skipNoCco.skipped, true);
+        assert.strictEqual(skipNoCco.reason, 'CCO_SIGNATURE_ABSENT');
+        assert.strictEqual(mailFetchCalls, 0, 'Sin firma CCO no se debe invocar Microsoft Graph');
+
+        // Caso 2: Con las 3 firmas (incluyendo CCO) -> Convierte HTML a PDF y envía correo con asunto/cuerpo exactos y adjunto .pdf
+        const mecdSampleVars = {
+          Fecha: '2026-01-01',
+          NoVuelo: '671',
+          TablaRevision: '<tr><td>15</td><td>9901</td><td></td><td></td></tr>',
+          TablaConFirma: '<tr><td>JUAN PEREZ</td><td>9902</td><td>16</td><td>MEX</td></tr>',
+          TablaSinFirma: '<tr><td>ANA LOPEZ</td><td>9903</td><td>17</td><td>MEX</td></tr>',
+          FirmaCCO: dummySigB,
+          FirmaAgente: dummySigB,
+          FirmaSupervisor: dummySigB,
+          NombreCCO: 'CCO USER',
+          NombreAgente: 'AG USER',
+          NombreSupervisor: 'SUP USER'
+        };
+        const mecdRenderedHtml = HtmlPreviewService.renderHtmlPreview({
+          formatoId: 'amx-mecd',
+          vars: mecdSampleVars,
+          documentTitle: '671_XA-AMX_Equipajes en mal estado y carga dañada_77'
+        });
+
+        const sentOk = await FormatosController._dispatchMecdEmailIfEligible({
+          vuelo: { operador: 'AEROMEXICO', novuelo: '671', Matricula: 'XA-AMX', FechaItinerado: '2026-01-01', nocorrelativo: 5501 },
+          encabezadoId: 77,
+          fileName: '671_XA-AMX_Equipajes en mal estado y carga dañada_77.html',
+          htmlContent: mecdRenderedHtml,
+          vars: mecdSampleVars,
+          usuarioRegistro: 'TEST_USER'
+        });
+        assert.strictEqual(sentOk.sent, true, 'MECD con 3 firmas debe enviar correo vía Graph desde secpwr@laats.net');
+        assert.strictEqual(sentMailPayload.message.subject, 'Equipaje dañado en aeromexico vuelo 671', 'El asunto debe coincidir exactamente con el formato requerido');
+        assert(sentMailPayload.message.body.content.includes('Se adjunta el documento emitido en la operación del vuelo'), 'El cuerpo debe incluir la descripción exacta requerida');
+        assert.strictEqual(sentMailPayload.message.toRecipients[0].emailAddress.address, 'jefaturacco@laats.net');
+        assert.strictEqual(sentMailPayload.message.bccRecipients[0].emailAddress.address, 'rubengonzalez@laats.net');
+        assert.strictEqual(sentMailPayload.message.attachments.length, 1);
+        assert.strictEqual(sentMailPayload.message.attachments[0].name, '671_XA-AMX_Equipajes en mal estado y carga dañada_77.pdf');
+        assert.strictEqual(sentMailPayload.message.attachments[0].contentType, 'application/pdf');
+        const decodedPdf = Buffer.from(sentMailPayload.message.attachments[0].contentBytes, 'base64');
+        assert.strictEqual(decodedPdf.subarray(0, 5).toString('ascii'), '%PDF-', 'El archivo adjunto debe ser un PDF binario válido (%PDF-)');
+        assert(decodedPdf.length > 500, 'El PDF generado debe contener datos reales del documento');
+        assert.strictEqual(PdfGeneratorService.toPdfFileName('test_doc.html'), 'test_doc.pdf');
+
+        // Caso 3: Resiliencia cuando falta rol Mail.Send en Entra ID -> no rompe guardado
+        EmailService.clearCaches();
+        const fakeJwtWithoutMailSend = `eyJhbGciOiJSUzI1NiJ9.${Buffer.from(JSON.stringify({ roles: ['Sites.ReadWrite.All'] })).toString('base64url')}.sig`;
+        global.fetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ access_token: fakeJwtWithoutMailSend, expires_in: 3600 }) });
+        const missingRoleRes = await FormatosController._dispatchMecdEmailIfEligible({
+          vuelo: { operador: 'AEROMEXICO', novuelo: '671', Matricula: 'XA-AMX', FechaItinerado: '2026-01-01', nocorrelativo: 5501 },
+          encabezadoId: 77,
+          fileName: '671_XA-AMX_MECD_77.html',
+          htmlContent: mecdRenderedHtml,
+          vars: mecdSampleVars
+        });
+        assert.strictEqual(missingRoleRes.sent, false);
+        assert.strictEqual(missingRoleRes.code, 'EMAIL_MISSING_MAIL_SEND_PERMISSION');
+        console.log('  ✔ Selected Passenger (AGENTE LAATS), 9 logos DELTA, GUARD desbloqueado y EmailService MECD con adjunto PDF verificados.');
+      } finally {
+        EmailService.clearCaches();
+        for (const k of mailEnvKeys) {
+          if (savedMailEnv[k] === undefined) delete process.env[k];
+          else process.env[k] = savedMailEnv[k];
+        }
+      }
     } finally {
       global.fetch = origFetch;
       SharePointService.clearCaches();

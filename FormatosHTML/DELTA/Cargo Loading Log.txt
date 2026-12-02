@@ -38,10 +38,11 @@
 
         /* HEADER LOGO */
         .header-logo-container {
-            margin-bottom: 4px;
+            margin-bottom: 6px;
         }
         .header-logo {
-            height: 42px;
+            height: 58px;
+            width: auto;
             object-fit: contain;
         }
 

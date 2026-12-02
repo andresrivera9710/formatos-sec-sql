@@ -36,8 +36,8 @@
             margin-bottom: 20px; /* Margen positivo para separar del título */
         }
         .logo-placeholder {
-            max-width: 280px; 
-            height: 55px; 
+            max-width: 360px; 
+            height: 74px; 
             display: flex;
             align-items: center;
         }

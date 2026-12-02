@@ -22,8 +22,9 @@
         }
 
         .logo {
-            height: 22mm; 
+            height: 29mm; 
             width: auto;
+            object-fit: contain;
         }
         
         .gray-title { background-color: #e0e0e0; text-align: center; font-weight: 900; font-style: italic; font-size: 18px; padding: 6px; border-bottom: 1px solid black !important; letter-spacing: 0.5px;}
