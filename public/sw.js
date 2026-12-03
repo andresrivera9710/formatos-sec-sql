@@ -10,8 +10,8 @@
 
 'use strict';
 
-const STATIC_CACHE = 'sio-laats-static-v21';
-const PAGES_CACHE = 'sio-laats-pages-v21';
+const STATIC_CACHE = 'sio-laats-static-v22';
+const PAGES_CACHE = 'sio-laats-pages-v22';
 const PREVIEW_CACHE = 'sio-offline-previews-v1';
 
 const CORE_ASSETS = [

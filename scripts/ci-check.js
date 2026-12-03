@@ -2041,6 +2041,201 @@ async function runUnitChecks() {
   );
   assert.strictEqual(cecNumericLeadingZeroOk.valido, true, 'validarControlCEC en amx-cec debe aceptar TIA numérico con ceros iniciales');
 
+  // Validar paridad 1:1 AEROMEXICO en los 4 formatos AIR CANADA (ac-cp, ac-er, ac-eb, ac-cec)
+  const acVueloMock = { itinerarioId: 41001, novuelo: 'AC930/AC931', Matricula: 'C-GHPQ', puertaposicion: '14', FechaItinerado: '2026-01-01', Destino: 'YUL', operador: 'AIR CANADA' };
+  const acUserMock = { empleadoId: 393, usuario: 'ANDRES RIVERA', nombreCompleto: 'ANDRES EDUARDO RIVERA ACABAL', puesto: 'SUPERVISOR' };
+  const acLogoInfo = HtmlPreviewService.getLogoInfo('air-canada.png');
+  assert(acLogoInfo && acLogoInfo.b64 && acLogoInfo.b64.length > 100, 'Debe existir public/images/air-canada.png válido');
+
+  // 1) ac-cp: MAYÚSCULAS en Nombre y empresa externa OTROS, rechazo literal OTROS, plantilla estructura AMX + logo Air Canada
+  const acCpLiteralOtros = FormatoValidationService.validarControlCP(
+    {
+      formatoId: 'ac-cp',
+      itinerarioId: 41001,
+      datos: {
+        cpPayload: {
+          fecha: '2026-01-01',
+          horaInicio: '08:00',
+          supervisorEmpleadoId: 289,
+          registros: [{ Nombre: 'luis perez', NoTIA: '1234', Empresa: 'OTROS', HoraIngreso: '08:05', Motivo: 'Carga', HoraSalida: '08:20' }]
+        }
+      }
+    },
+    acUserMock,
+    acVueloMock
+  );
+  assert.strictEqual(acCpLiteralOtros.valido, false, 'validarControlCP en ac-cp debe rechazar empresa literal OTROS');
+
+  const acCpValid = FormatoValidationService.validarControlCP(
+    {
+      formatoId: 'ac-cp',
+      itinerarioId: 41001,
+      datos: {
+        cpPayload: {
+          fecha: '2026-01-01',
+          horaInicio: '08:00',
+          supervisorEmpleadoId: 289,
+          registros: [
+            { Nombre: 'maria gomez', NoTIA: '5511', Empresa: 'AIR CANADA', HoraIngreso: '08:05', Motivo: 'Cabina', HoraSalida: '08:25' },
+            { Nombre: 'carlos ruiz', NoTIA: '5512', Empresa: 'servi rampa s.a.', HoraIngreso: '08:10', Motivo: 'Apoyo', HoraSalida: '08:30' }
+          ]
+        }
+      }
+    },
+    acUserMock,
+    acVueloMock
+  );
+  assert.strictEqual(acCpValid.valido, true, 'validarControlCP en ac-cp válido debe aprobar');
+  assert.strictEqual(acCpValid.normalized.registros[0].Nombre, 'MARIA GOMEZ', 'ac-cp debe normalizar Nombre a MAYÚSCULAS');
+  assert.strictEqual(acCpValid.normalized.registros[0].Empresa, 'AIR CANADA', 'ac-cp debe preservar AIR CANADA del catálogo');
+  assert.strictEqual(acCpValid.normalized.registros[1].Empresa, 'SERVI RAMPA S.A.', 'ac-cp debe normalizar empresa externa OTROS a MAYÚSCULAS');
+
+  const acCpRendered = SharePointSyncQueueService.construirHtmlControlado({
+    formatoId: 'ac-cp',
+    vuelo: acVueloMock,
+    user: acUserMock,
+    hydrated: { datos: [], complementos: [] },
+    formDatos: {
+      cpPayload: {
+        fecha: '2026-01-01',
+        horaInicio: '08:00',
+        supervisorNombre: 'KARLA ORTIZ',
+        arriboDelVuelo: '07:50',
+        horaAsegurado: '07:55',
+        tractoristaNombre: 'AARON LUNA',
+        noUnidadLabel: 'AT-09',
+        alerosNombres: ['ALERO UNO', 'ALERO DOS'],
+        observaciones: 'Linea 1 AC\nLinea 2 AC',
+        registros: [{ Nombre: 'MARIA GOMEZ', NoTIA: '5511', HoraIngreso: '08:05', Empresa: 'AIR CANADA', Motivo: 'Cabina', HoraSalida: '' }]
+      }
+    },
+    preferPersisted: false
+  });
+  assert(acCpRendered.htmlContent.includes(acLogoInfo.b64), 'ac-cp debe incrustar logotipo Air Canada base64');
+  assert(acCpRendered.htmlContent.includes('MARIA GOMEZ') && acCpRendered.htmlContent.includes('Pendiente') && acCpRendered.htmlContent.includes('white-space: pre-line'), 'ac-cp debe respetar estructura AMX completa');
+  assert(!acCpRendered.htmlContent.includes('#525659'), 'ac-cp debe usar fondo blanco puro sin #525659');
+
+  // 2) ac-er: Imposición de Agente de Seguridad AC desde sesión autenticada + plantilla estructura AMX + logo Air Canada
+  const acErValid = FormatoValidationService.validarControlER(
+    {
+      formatoId: 'ac-er',
+      itinerarioId: 41001,
+      datos: {
+        erPayload: {
+          fecha: '2026-01-01',
+          firmaBase64: dummySig,
+          registros: [
+            {
+              Pasajero: 'SOPHIE MARTIN',
+              Secuencia: '8',
+              Colilla: '882211',
+              Destino: 'YUL',
+              HoraRevision: '08:40',
+              AgenteAVSEC: 'LUIS AVSEC',
+              AgenteSeguridad: 'VALOR MANIPULADO'
+            }
+          ]
+        }
+      }
+    },
+    acUserMock,
+    acVueloMock
+  );
+  assert.strictEqual(acErValid.valido, true, 'validarControlER en ac-er válido debe aprobar');
+  assert.strictEqual(acErValid.normalized.registros[0].AgenteSeguridad, 'ANDRES EDUARDO RIVERA ACABAL', 'validarControlER en ac-er debe imponer el usuario autenticado en sesión');
+
+  const acErRendered = SharePointSyncQueueService.construirHtmlControlado({
+    formatoId: 'ac-er',
+    vuelo: acVueloMock,
+    user: acUserMock,
+    hydrated: { datos: [], complementos: [] },
+    formDatos: { erPayload: { fecha: '2026-01-01', firmaBase64: dummySig, observaciones: 'Obs ER AC', registros: acErValid.normalized.registros } },
+    preferPersisted: false
+  });
+  assert(acErRendered.htmlContent.includes(acLogoInfo.b64), 'ac-er debe incrustar logotipo Air Canada base64');
+  assert(acErRendered.htmlContent.includes('AGENTE DE SEGURIDAD AC DURANTE LA INSPECCIÓN'), 'ac-er debe mostrar encabezado de columna 9 para AC');
+  assert(acErRendered.htmlContent.includes('A4 landscape') && !acErRendered.htmlContent.includes('height: 100vh'), 'ac-er debe usar A4 landscape sin height: 100vh');
+
+  // 3) ac-eb: Matriz con X roja superpuesta + conteo solo activos + plantilla estructura AMX + logo Air Canada
+  const acEbRendered = SharePointSyncQueueService.construirHtmlControlado({
+    formatoId: 'ac-eb',
+    vuelo: acVueloMock,
+    user: acUserMock,
+    hydrated: { datos: [], complementos: [] },
+    formDatos: {
+      fecha: '2026-01-01',
+      horaInicio: '08:15',
+      detalles: [{ Secuencia: 601 }, { Secuencia: 602, Valor: 'X', Motivo: 'Retiro AVSEC' }]
+    },
+    preferPersisted: false
+  });
+  assert(acEbRendered.htmlContent.includes(acLogoInfo.b64), 'ac-eb debe incrustar logotipo Air Canada base64');
+  assert(acEbRendered.vars.TotalEquipajes === 1 && acEbRendered.vars.MatrizHTML.includes('>602</span>') && acEbRendered.vars.MatrizHTML.includes('✗'), 'ac-eb debe conservar 602 debajo de la ✗ roja y contar solo activos');
+  assert(!acEbRendered.htmlContent.includes('overflow: hidden') && !acEbRendered.htmlContent.includes('height: 100vh'), 'ac-eb no debe recortar filas con overflow: hidden ni height: 100vh');
+
+  // 4) ac-cec: Validación numérica estricta de 5 TIAs + X roja superpuesta + plantilla estructura AMX + logo Air Canada
+  const acCecAlphaTia = FormatoValidationService.validarControlCEC(
+    {
+      formatoId: 'ac-cec',
+      itinerarioId: 41001,
+      datos: {
+        cecPayload: {
+          fecha: '2026-01-01',
+          horaInicio: '08:30',
+          supervisor: 'KARLA ORTIZ',
+          agente: 'ANDRES RIVERA',
+          compartimientoNo: 1,
+          equipaje: 12,
+          tiaOirsa: 'AC-99'
+        }
+      }
+    },
+    acUserMock,
+    acVueloMock
+  );
+  assert.strictEqual(acCecAlphaTia.valido, false, 'validarControlCEC en ac-cec debe rechazar TIA alfanumérico');
+  assert(acCecAlphaTia.errors.some(e => e.field === 'tiaOirsa'), 'validarControlCEC en ac-cec debe reportar error en tiaOirsa');
+
+  const acCecNumericOk = FormatoValidationService.validarControlCEC(
+    {
+      formatoId: 'ac-cec',
+      itinerarioId: 41001,
+      datos: {
+        cecPayload: {
+          fecha: '2026-01-01',
+          horaInicio: '08:30',
+          supervisor: 'KARLA ORTIZ',
+          agente: 'ANDRES RIVERA',
+          compartimientoNo: 1,
+          equipaje: 12,
+          tiaOirsa: '007'
+        }
+      }
+    },
+    acUserMock,
+    acVueloMock
+  );
+  assert.strictEqual(acCecNumericOk.valido, true, 'validarControlCEC en ac-cec debe aceptar TIA numérico con ceros iniciales');
+
+  const acCecRendered = SharePointSyncQueueService.construirHtmlControlado({
+    formatoId: 'ac-cec',
+    vuelo: acVueloMock,
+    user: acUserMock,
+    hydrated: { datos: [], complementos: [] },
+    formDatos: {
+      fecha: '2026-01-01',
+      horaInicio: '08:30',
+      compartimiento: 1,
+      secuencias: [{ Secuencia: 701, Valor: '701' }, { Secuencia: 702, Valor: 'X', Motivo: 'Retiro puerta AC' }],
+      observaciones: 'Obs CEC AC\nLinea 2'
+    },
+    preferPersisted: false
+  });
+  assert(acCecRendered.htmlContent.includes(acLogoInfo.b64), 'ac-cec debe incrustar logotipo Air Canada base64');
+  assert(acCecRendered.vars.TablaEmbarqueHTML.includes('>702</span>') && acCecRendered.vars.TablaEmbarqueHTML.includes('✗'), 'ac-cec debe conservar 702 debajo de la ✗ roja');
+  assert(acCecRendered.vars.VueloEmbarque === 'AC931' && acCecRendered.vars.VueloDesembarque === 'AC930', 'ac-cec debe separar correctamente vuelo llegada/salida');
+  assert(!acCecRendered.htmlContent.includes('#525659') && !acCecRendered.htmlContent.includes('height: 100vh'), 'ac-cec debe usar fondo blanco puro sin height: 100vh');
+
   // Validar imposición de Agente de Seguridad AMX desde sesión autenticada en amx-er
   const erAmxSessionEnforced = FormatoValidationService.validarControlER(
     {
@@ -2083,6 +2278,13 @@ async function runUnitChecks() {
   const loginModelSrc = fs.readFileSync(path.join(ROOT_DIR, 'models', 'LoginModel.js'), 'utf8');
   assert(/FROM\s+dbo\.EmpleadosView/i.test(formatosModelSrc) && /EstaBaja/i.test(formatosModelSrc), 'FormatosModel debe consultar dbo.EmpleadosView filtrando EstaBaja');
   assert(/obtenerEmpleadosCCO/.test(formatosModelSrc) && /DepartamentoInterno[\s\S]*?'CCO'/.test(formatosModelSrc), 'FormatosModel.obtenerEmpleadosCCO debe exigir DepartamentoInterno = CCO y EstaBaja falso');
+  assert(
+    /input\(\s*'PCarretaEnviada'\s*,\s*sql\.NVarChar\(5\)/.test(formatosModelSrc) &&
+    /input\(\s*'UEquipajeRX'\s*,\s*sql\.NVarChar\(5\)/.test(formatosModelSrc) &&
+    !/input\(\s*'PCarretaEnviada'\s*,\s*sql\.NVarChar\(1\)/.test(formatosModelSrc) &&
+    !/input\(\s*'UEquipajeRX'\s*,\s*sql\.NVarChar\(1\)/.test(formatosModelSrc),
+    'FormatosModel.guardarControlRXTransaccional debe usar sql.NVarChar(5) en PCarretaEnviada y UEquipajeRX'
+  );
   assert((loginModelSrc.match(/\bdbo\.EmpleadosView\b/gi) || []).length >= 4 && (loginModelSrc.match(/\bEstaBaja\b/gi) || []).length >= 4, 'LoginModel debe filtrar catálogos contra dbo.EmpleadosView activo');
 
   const docErPrelim = HtmlPreviewService.buildDocumentName({
@@ -3116,13 +3318,14 @@ async function runSignatureRepositoryChecks() {
       // Pruebas offline de EmailService + PdfGeneratorService + FormatosController._dispatchMecdEmailIfEligible
       const EmailService = require(path.join(ROOT_DIR, 'services', 'EmailService'));
       const PdfGeneratorService = require(path.join(ROOT_DIR, 'services', 'PdfGeneratorService'));
-      const mailEnvKeys = ['EMAIL_ENABLED', 'EMAIL_SENDER', 'MECD_EMAIL_TO', 'MECD_EMAIL_BCC', 'PDF_ENGINE'];
+      const mailEnvKeys = ['EMAIL_ENABLED', 'EMAIL_SENDER', 'MECD_EMAIL_TO', 'MECD_EMAIL_CC', 'MECD_EMAIL_BCC', 'PDF_ENGINE'];
       const savedMailEnv = {};
       for (const k of mailEnvKeys) savedMailEnv[k] = process.env[k];
       try {
         process.env.EMAIL_ENABLED = 'true';
         delete process.env.EMAIL_SENDER;
         delete process.env.MECD_EMAIL_TO;
+        delete process.env.MECD_EMAIL_CC;
         delete process.env.MECD_EMAIL_BCC;
         process.env.PDF_ENGINE = 'pdfkit';
         EmailService.clearCaches();
@@ -3190,8 +3393,15 @@ async function runSignatureRepositoryChecks() {
         assert.strictEqual(sentOk.sent, true, 'MECD con 3 firmas debe enviar correo vía Graph desde secpwr@laats.net');
         assert.strictEqual(sentMailPayload.message.subject, 'Equipaje dañado en aeromexico vuelo 671', 'El asunto debe coincidir exactamente con el formato requerido');
         assert(sentMailPayload.message.body.content.includes('Se adjunta el documento emitido en la operación del vuelo'), 'El cuerpo debe incluir la descripción exacta requerida');
-        assert.strictEqual(sentMailPayload.message.toRecipients[0].emailAddress.address, 'jefaturacco@laats.net');
-        assert.strictEqual(sentMailPayload.message.bccRecipients[0].emailAddress.address, 'rubengonzalez@laats.net');
+        assert.deepStrictEqual(
+          sentMailPayload.message.toRecipients.map(r => r.emailAddress.address),
+          ['jefaturacco@laats.net', 'operacionesgua1@laats.net']
+        );
+        assert.deepStrictEqual(
+          sentMailPayload.message.ccRecipients.map(r => r.emailAddress.address),
+          ['rubengonzalez@laats.net']
+        );
+        assert.strictEqual(sentMailPayload.message.bccRecipients, undefined);
         assert.strictEqual(sentMailPayload.message.attachments.length, 1);
         assert.strictEqual(sentMailPayload.message.attachments[0].name, '671_XA-AMX_Equipajes en mal estado y carga dañada_77.pdf');
         assert.strictEqual(sentMailPayload.message.attachments[0].contentType, 'application/pdf');
@@ -3199,6 +3409,30 @@ async function runSignatureRepositoryChecks() {
         assert.strictEqual(decodedPdf.subarray(0, 5).toString('ascii'), '%PDF-', 'El archivo adjunto debe ser un PDF binario válido (%PDF-)');
         assert(decodedPdf.length > 500, 'El PDF generado debe contener datos reales del documento');
         assert.strictEqual(PdfGeneratorService.toPdfFileName('test_doc.html'), 'test_doc.pdf');
+
+        // Caso 2B: Formato aún NO publicado en SharePoint (operación PENDIENTE sin matrícula) -> TAMBIÉN debe enviar correo
+        sentMailPayload = null;
+        const pendingVueloMock = { operador: 'AEROMEXICO', novuelo: '671', Matricula: null, MatriculaAeronaveId: null, FechaItinerado: '2026-01-01', nocorrelativo: 5502 };
+        const pendingSpRes = {
+          uploaded: false,
+          deferred: true,
+          status: 'PENDIENTE_MATRICULA',
+          reason: 'La tarjeta de operación está en estado PENDIENTE (sin matrícula asignada).'
+        };
+        const sentPendingOk = await FormatosController._dispatchMecdEmailIfEligible({
+          vuelo: pendingVueloMock,
+          encabezadoId: 78,
+          fileName: '671_NA_Equipajes en mal estado y carga dañada_78.html',
+          htmlContent: mecdRenderedHtml,
+          vars: mecdSampleVars,
+          usuarioRegistro: 'TEST_USER',
+          sharepoint: pendingSpRes
+        });
+        assert.strictEqual(sentPendingOk.sent, true, 'MECD con 3 firmas debe enviar correo aunque el formato aún no esté publicado (PENDIENTE_MATRICULA)');
+        assert.strictEqual(sentPendingOk.sharepointPublished, false);
+        assert.strictEqual(sentPendingOk.sharepointStatus, 'PENDIENTE_MATRICULA');
+        assert.strictEqual(sentMailPayload.message.attachments[0].name, '671_NA_Equipajes en mal estado y carga dañada_78.pdf');
+        assert(sentMailPayload.message.body.content.includes('PENDIENTE'), 'El cuerpo del correo debe indicar matrícula PENDIENTE cuando aún no ha sido publicada');
 
         // Caso 3: Resiliencia cuando falta rol Mail.Send en Entra ID -> no rompe guardado
         EmailService.clearCaches();

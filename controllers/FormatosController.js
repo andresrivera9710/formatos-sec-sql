@@ -290,17 +290,29 @@ class FormatosController {
           resultado.previewUrl = `/formatos/${encodeURIComponent(formatoId)}/vista-preliminar`;
 
           if (esPersistido && builtHtml.htmlContent) {
-            resultado.sharepoint = await FormatosController._syncHtmlToSharePoint({
-              vuelo,
-              formatoMeta: formatoMetaCatalogo,
-              formatoId,
-              fileName: builtHtml.fileName,
-              htmlContent: builtHtml.htmlContent,
-              encabezadoId: targetEncId,
-              usuarioRegistro: req.session?.user?.usuario || null,
-              isOfflineSync
-            });
+            try {
+              resultado.sharepoint = await FormatosController._syncHtmlToSharePoint({
+                vuelo,
+                formatoMeta: formatoMetaCatalogo,
+                formatoId,
+                fileName: builtHtml.fileName,
+                htmlContent: builtHtml.htmlContent,
+                encabezadoId: targetEncId,
+                usuarioRegistro: req.session?.user?.usuario || null,
+                isOfflineSync
+              });
+            } catch (spUnexpectedErr) {
+              console.error('[SHAREPOINT SYNC UNEXPECTED ERROR]', spUnexpectedErr);
+              resultado.sharepoint = {
+                uploaded: false,
+                status: 'ERROR',
+                error: spUnexpectedErr.message,
+                code: spUnexpectedErr.code || 'SHAREPOINT_UNEXPECTED_ERROR'
+              };
+            }
 
+            // El envío de correo de amx-mecd aplica independientemente de si el formato
+            // ya fue publicado en SharePoint o sigue pendiente (ej. PENDIENTE_MATRICULA).
             if (formatoId === 'amx-mecd') {
               resultado.email = await FormatosController._dispatchMecdEmailIfEligible({
                 vuelo,
@@ -308,7 +320,8 @@ class FormatosController {
                 fileName: builtHtml.fileName,
                 htmlContent: builtHtml.htmlContent,
                 vars: builtHtml.vars || {},
-                usuarioRegistro: req.session?.user?.usuario || null
+                usuarioRegistro: req.session?.user?.usuario || null,
+                sharepoint: resultado.sharepoint || null
               });
             }
           }
@@ -795,6 +808,8 @@ class FormatosController {
   /**
    * Dispara el correo corporativo del formato "Equipajes en mal estado y carga dañada" (amx-mecd)
    * ÚNICAMENTE cuando la firma de CCO esté presente y las 3 firmas requeridas sean válidas.
+   * Aplica también cuando el formato aún NO se ha publicado en SharePoint (ej. operación PENDIENTE
+   * sin matrícula asignada, SharePoint diferido/deshabilitado o con fallo de red).
    * Nunca lanza excepción para no interrumpir la persistencia en Azure SQL / IndexedDB.
    */
   static async _dispatchMecdEmailIfEligible({
@@ -803,7 +818,8 @@ class FormatosController {
     fileName = '',
     htmlContent = '',
     vars = {},
-    usuarioRegistro = null
+    usuarioRegistro = null,
+    sharepoint = null
   } = {}) {
     try {
       const hasFirmaCCO = FormatosController._hasValidSignatureDataUrl(vars?.FirmaCCO);
@@ -827,7 +843,7 @@ class FormatosController {
         };
       }
 
-      return await EmailService.sendMecdReportEmail({
+      const emailRes = await EmailService.sendMecdReportEmail({
         vuelo,
         encabezadoId,
         fileName,
@@ -838,6 +854,12 @@ class FormatosController {
         supervisorNombre: vars?.NombreSupervisor || '',
         usuarioRegistro
       });
+
+      return {
+        ...emailRes,
+        sharepointPublished: Boolean(sharepoint?.uploaded),
+        sharepointStatus: sharepoint?.status || (sharepoint?.uploaded ? 'PUBLICADO' : 'NO_PUBLICADO')
+      };
     } catch (err) {
       console.error('[MECD EMAIL DISPATCH ERROR]', err);
       return {

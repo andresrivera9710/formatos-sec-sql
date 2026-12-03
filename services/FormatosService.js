@@ -62,6 +62,16 @@ const EMPRESAS_CP_ARAJET = [
   'OTROS'
 ];
 
+const EMPRESAS_CP_AIRCANADA = [
+  'LAATS',
+  'AIR CANADA',
+  'GODARD(Cocinas)',
+  'ODA (Combustible)',
+  'OIRSA',
+  'DGAC (Operaciones)',
+  'OTROS'
+];
+
 class FormatosService {
   static get EMPRESAS_CP_AMX() {
     return EMPRESAS_CP_AMX.slice();
@@ -314,7 +324,8 @@ class FormatosService {
       const isAmxCP = fmtCpId === 'amx-cp';
       const isDeltaCP = fmtCpId === 'dl-cp';
       const isArajetCP = fmtCpId === 'ara-cp';
-      const isUpperCP = isAmxCP || isDeltaCP || isArajetCP;
+      const isAirCanadaCP = fmtCpId === 'ac-cp';
+      const isUpperCP = isAmxCP || isDeltaCP || isArajetCP || isAirCanadaCP;
       const complemento = complementos?.[0]?.[0] || null;
       const detalles = (datosExistentes?.[0] || [])
         .filter(d => d && d.Nombre && String(d.Nombre).trim() !== '')
@@ -331,7 +342,9 @@ class FormatosService {
           ? EMPRESAS_CP_AMX
           : (isDeltaCP
             ? EMPRESAS_CP_DELTA
-            : (isArajetCP ? EMPRESAS_CP_ARAJET : EMPRESAS_CP))
+            : (isArajetCP
+              ? EMPRESAS_CP_ARAJET
+              : (isAirCanadaCP ? EMPRESAS_CP_AIRCANADA : EMPRESAS_CP)))
       };
     }
 
@@ -1215,7 +1228,7 @@ class FormatosService {
       : (Array.isArray(fallbackPayload.registros) ? fallbackPayload.registros : []);
 
     const fmtSummaryId = String(formatoMeta?.id || 'amx-cp').trim().toLowerCase();
-    const isUpperSummaryCP = fmtSummaryId === 'amx-cp' || fmtSummaryId === 'dl-cp' || fmtSummaryId === 'ara-cp';
+    const isUpperSummaryCP = fmtSummaryId === 'amx-cp' || fmtSummaryId === 'dl-cp' || fmtSummaryId === 'ara-cp' || fmtSummaryId === 'ac-cp';
     const filasNormalizadas = sourceRows.map((r, idx) => {
       const hIn = FormatosService.normalizarHora5(r.HoraIngreso, '');
       const hOut = FormatosService.normalizarHora5(r.HoraSalidaReal || r.HoraSalida || r.HoraSalidaEstimada, '');
@@ -1318,9 +1331,15 @@ class FormatosService {
     const isAmxCP = fmtLower === 'amx-cp';
     const isDeltaCP = fmtLower === 'dl-cp';
     const isArajetCP = fmtLower === 'ara-cp';
-    const isUpperCP = isAmxCP || isDeltaCP || isArajetCP;
+    const isAirCanadaCP = fmtLower === 'ac-cp';
+    const isUpperCP = isAmxCP || isDeltaCP || isArajetCP || isAirCanadaCP;
     const empresasFijasCP = new Set(
-      (isDeltaCP ? EMPRESAS_CP_DELTA : (isArajetCP ? EMPRESAS_CP_ARAJET : EMPRESAS_CP_AMX)).filter((e) => e !== 'OTROS')
+      (isDeltaCP
+        ? EMPRESAS_CP_DELTA
+        : (isArajetCP
+          ? EMPRESAS_CP_ARAJET
+          : (isAirCanadaCP ? EMPRESAS_CP_AIRCANADA : EMPRESAS_CP_AMX))
+      ).filter((e) => e !== 'OTROS')
     );
     const registros = (Array.isArray(cp.registros) ? cp.registros : []).map((r) => {
       const rawEmp = String(r?.Empresa || '').trim();
@@ -1559,7 +1578,8 @@ class FormatosService {
       }
     }
 
-    const isAmxER = String(payload.formatoId || formatoMeta?.id || '').trim().toLowerCase() === 'amx-er';
+    const fmtErLower = String(payload.formatoId || formatoMeta?.id || '').trim().toLowerCase();
+    const isAmxER = fmtErLower === 'amx-er' || fmtErLower === 'ac-er';
     const nombreAgenteSesion = String(user?.nombreCompleto || user?.usuario || '').trim();
 
     // Si es Vista Preliminar (guardar: false), construimos el modelo en memoria

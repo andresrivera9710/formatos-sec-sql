@@ -47,7 +47,8 @@
     }
 
     // Hidratar filas iniciales desde Azure SQL (si existen)
-    const isAmxInit = String(_state.formatoId || '').trim().toLowerCase() === 'amx-er' || Boolean(_state.isAmxER);
+    const initFmtId = String(_state.formatoId || '').trim().toLowerCase();
+    const isAmxInit = initFmtId === 'amx-er' || initFmtId === 'ac-er' || Boolean(_state.isAmxER);
     const lockedAgenteInit = String(_state.agenteSeguridadInspeccion || _state.agenteActual || '').trim();
 
     const normalizeErRows = (list) => (Array.isArray(list) ? list : []).map((d) => ({
@@ -358,7 +359,8 @@
 
   function isAmxERFormat() {
     const id = (_state && _state.formatoId) || document.getElementById('erFormatoId')?.value || '';
-    return String(id).trim().toLowerCase() === 'amx-er' || Boolean(_state && _state.isAmxER);
+    const normId = String(id).trim().toLowerCase();
+    return normId === 'amx-er' || normId === 'ac-er' || Boolean(_state && _state.isAmxER);
   }
 
   function getLockedAgenteSeguridad() {

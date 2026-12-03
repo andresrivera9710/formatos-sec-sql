@@ -2355,8 +2355,9 @@ class FormatosModel {
         try {
           const metaObj = JSON.parse(metaMatch[1]);
           if (metaObj.hi) horaInicio = String(metaObj.hi);
-          if (metaObj.pc) pCarretaFull = String(metaObj.pc);
-          if (metaObj.ue) uEquipajeFull = String(metaObj.ue);
+          // Respaldo solo para registros históricos guardados antes de ampliar PCarretaEnviada/UEquipajeRX a NVARCHAR(5)
+          if (metaObj.pc && pCarretaFull.length < 5) pCarretaFull = String(metaObj.pc);
+          if (metaObj.ue && uEquipajeFull.length < 5) uEquipajeFull = String(metaObj.ue);
         } catch (_) {}
         rawObs = rawObs.replace(/\s*\[RX_META:\{.*?\}\]\s*$/, '').trim();
       }
@@ -2400,12 +2401,12 @@ class FormatosModel {
       let targetId = parseInt(encabezadoId, 10) || 0;
       const fechaDate = new Date(`${fechaIso}T00:00:00.000Z`);
       const obsClean = String(observaciones || '').replace(/\s*\[RX_META:\{.*?\}\]\s*$/, '').trim();
-      const metaPayload = JSON.stringify({
-        hi: String(horaInicio || '').trim(),
-        pc: String(pCarretaEnviada || '').trim(),
-        ue: String(uEquipajeRX || '').trim()
-      });
-      const obsConMeta = `${obsClean} [RX_META:${metaPayload}]`.trim();
+      const horaInicioClean = String(horaInicio || '').trim().substring(0, 5);
+      // PCarretaEnviada y UEquipajeRX ahora se persisten nativamente como NVARCHAR(5) en dbo.TiemposDRayosX;
+      // RX_META conserva únicamente HoraInicio (hi) ya que EncabezadoDRayosX no posee columna dedicada.
+      const obsConMeta = horaInicioClean
+        ? `${obsClean} [RX_META:${JSON.stringify({ hi: horaInicioClean })}]`.trim()
+        : obsClean;
 
       let filasEliminadasSoft = 0;
 
@@ -2462,19 +2463,24 @@ class FormatosModel {
         `);
       }
 
-      // Upsert ObservacionDRayosX y TiemposDRayosX (respetando longitud real en SIO: NVARCHAR(1) en PCarretaEnviada/UEquipajeRX y NVARCHAR(5) en PEquipajeRecibidoRX/UCarretaEnviada; el valor completo se conserva en RX_META)
+      // Upsert ObservacionDRayosX y TiemposDRayosX (NVARCHAR(5) NULL en las 4 columnas de tiempo de dbo.TiemposDRayosX)
+      const pEqVal = String(pEquipajeRecibidoRX || '').trim().substring(0, 5) || null;
+      const pCarVal = String(pCarretaEnviada || '').trim().substring(0, 5) || null;
+      const uEqVal = String(uEquipajeRX || '').trim().substring(0, 5) || null;
+      const uCarVal = String(uCarretaEnviada || '').trim().substring(0, 5) || null;
+
       const reqComp = new sql.Request(transaction);
       reqComp.input('EncabezadoId', sql.Int, targetId);
       reqComp.input('Observacion', sql.NVarChar(sql.MAX), obsConMeta);
-      reqComp.input('PEquipajeRecibidoRX', sql.NVarChar(5), String(pEquipajeRecibidoRX || '').substring(0, 5));
-      reqComp.input('PCarretaEnviada', sql.NVarChar(1), String(pCarretaEnviada || '').substring(0, 1));
-      reqComp.input('UEquipajeRX', sql.NVarChar(1), String(uEquipajeRX || '').substring(0, 1));
-      reqComp.input('UCarretaEnviada', sql.NVarChar(5), String(uCarretaEnviada || '').substring(0, 5));
+      reqComp.input('PEquipajeRecibidoRX', sql.NVarChar(5), pEqVal);
+      reqComp.input('PCarretaEnviada', sql.NVarChar(5), pCarVal);
+      reqComp.input('UEquipajeRX', sql.NVarChar(5), uEqVal);
+      reqComp.input('UCarretaEnviada', sql.NVarChar(5), uCarVal);
       await reqComp.query(`
         IF EXISTS (SELECT 1 FROM dbo.ObservacionDRayosX WHERE EncabezadoDRayosXId = @EncabezadoId AND ISNULL(EstaEliminado, 0) = 0)
-          UPDATE dbo.ObservacionDRayosX SET Observacion = @Observacion
+          UPDATE dbo.ObservacionDRayosX SET Observacion = ISNULL(@Observacion, '')
           WHERE EncabezadoDRayosXId = @EncabezadoId AND ISNULL(EstaEliminado, 0) = 0;
-        ELSE
+        ELSE IF NULLIF(LTRIM(RTRIM(@Observacion)), '') IS NOT NULL
           INSERT INTO dbo.ObservacionDRayosX (EncabezadoDRayosXId, Observacion, EstaEliminado)
           VALUES (@EncabezadoId, @Observacion, 0);
 
@@ -2485,7 +2491,7 @@ class FormatosModel {
               UEquipajeRX = @UEquipajeRX,
               UCarretaEnviada = @UCarretaEnviada
           WHERE EncabezadoDRayosXId = @EncabezadoId AND ISNULL(EstaEliminado, 0) = 0;
-        ELSE
+        ELSE IF (@PEquipajeRecibidoRX IS NOT NULL OR @PCarretaEnviada IS NOT NULL OR @UEquipajeRX IS NOT NULL OR @UCarretaEnviada IS NOT NULL)
           INSERT INTO dbo.TiemposDRayosX (EncabezadoDRayosXId, PEquipajeRecibidoRX, PCarretaEnviada, UEquipajeRX, UCarretaEnviada, EstaEliminado)
           VALUES (@EncabezadoId, @PEquipajeRecibidoRX, @PCarretaEnviada, @UEquipajeRX, @UCarretaEnviada, 0);
       `);

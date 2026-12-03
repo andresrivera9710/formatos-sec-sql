@@ -240,7 +240,7 @@ class SharePointController {
 
   /**
    * GET /api/sharepoint/pendientes?itinerarioId=...&estado=...&listos=1
-   * Consulta la vista dbo.ListaFormatosSECView para monitorear formatos pendientes o publicados.
+   * Consulta la vista dbo.ListaFormatosSECView (únicamente pendientes: PENDIENTE_MATRICULA y PENDIENTE_REINTENTO).
    */
   static async apiListQueue(req, res) {
     try {

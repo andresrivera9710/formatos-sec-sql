@@ -22,8 +22,9 @@ const TOKEN_REFRESH_BUFFER_MS = 120 * 1000;
 const REQUEST_TIMEOUT_MS = 20000;
 
 const DEFAULT_EMAIL_SENDER = 'secpwr@laats.net';
-const DEFAULT_MECD_TO = 'jefaturacco@laats.net';
-const DEFAULT_MECD_BCC = 'rubengonzalez@laats.net';
+const DEFAULT_MECD_TO = 'jefaturacco@laats.net;operacionesgua1@laats.net';
+const DEFAULT_MECD_CC = 'rubengonzalez@laats.net';
+const DEFAULT_MECD_BCC = '';
 
 const PdfGeneratorService = require('./PdfGeneratorService');
 
@@ -49,6 +50,7 @@ class EmailService {
       GRAPH_BASE_URL,
       DEFAULT_EMAIL_SENDER,
       DEFAULT_MECD_TO,
+      DEFAULT_MECD_CC,
       DEFAULT_MECD_BCC
     };
   }
@@ -71,10 +73,17 @@ class EmailService {
     const raw = Array.isArray(input)
       ? input.join(',')
       : String(input || fallback || '');
-    return raw
-      .split(/[;,]/)
-      .map(s => String(s || '').trim())
-      .filter(addr => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr));
+    const seen = new Set();
+    const out = [];
+    for (const piece of raw.split(/[;,]/)) {
+      const addr = String(piece || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) continue;
+      const key = addr.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(addr);
+    }
+    return out;
   }
 
   static getConfig() {
@@ -86,8 +95,13 @@ class EmailService {
     const clientSecret = String(process.env.EMAIL_CLIENT_SECRET || process.env.AZURE_CLIENT_SECRET || '').trim();
     const sender = String(process.env.EMAIL_SENDER || process.env.GRAPH_MAIL_SENDER || DEFAULT_EMAIL_SENDER).trim();
 
+    const defaultToList = EmailService.parseRecipientList(DEFAULT_MECD_TO);
+    const defaultCcList = EmailService.parseRecipientList(DEFAULT_MECD_CC);
     const mecdTo = EmailService.parseRecipientList(process.env.MECD_EMAIL_TO, DEFAULT_MECD_TO);
-    const mecdBcc = EmailService.parseRecipientList(process.env.MECD_EMAIL_BCC, DEFAULT_MECD_BCC);
+    const mecdCc = EmailService.parseRecipientList(process.env.MECD_EMAIL_CC, DEFAULT_MECD_CC);
+    const ccLowerSet = new Set((mecdCc.length > 0 ? mecdCc : defaultCcList).map(a => a.toLowerCase()));
+    const mecdBcc = EmailService.parseRecipientList(process.env.MECD_EMAIL_BCC, DEFAULT_MECD_BCC)
+      .filter(a => !ccLowerSet.has(a.toLowerCase()));
 
     const hasEntraCredentials = Boolean(tenantId && clientId && clientSecret);
     const hasSender = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender);
@@ -99,8 +113,9 @@ class EmailService {
       clientId,
       clientSecret,
       sender,
-      mecdTo: mecdTo.length > 0 ? mecdTo : [DEFAULT_MECD_TO],
-      mecdBcc: mecdBcc.length > 0 ? mecdBcc : [DEFAULT_MECD_BCC],
+      mecdTo: mecdTo.length > 0 ? mecdTo : defaultToList,
+      mecdCc: mecdCc.length > 0 ? mecdCc : defaultCcList,
+      mecdBcc,
       hasEntraCredentials,
       hasSender,
       configured: Boolean(enabled && hasEntraCredentials && hasSender)
@@ -118,6 +133,7 @@ class EmailService {
       sender: cfg.sender || null,
       mecdRecipients: {
         to: cfg.mecdTo,
+        cc: cfg.mecdCc,
         bcc: cfg.mecdBcc
       },
       requiredGraphPermission: {
@@ -273,6 +289,7 @@ class EmailService {
    */
   static async sendMail({
     to = [],
+    cc = [],
     bcc = [],
     subject = '',
     htmlBody = '',
@@ -294,6 +311,7 @@ class EmailService {
     }
 
     const toList = EmailService.parseRecipientList(to);
+    const ccList = EmailService.parseRecipientList(cc);
     const bccList = EmailService.parseRecipientList(bcc);
     if (toList.length === 0) {
       throw new EmailServiceError('Debe especificar al menos un destinatario válido en "to".', {
@@ -334,6 +352,9 @@ class EmailService {
           content: String(htmlBody || '')
         },
         toRecipients: toList.map(address => ({ emailAddress: { address } })),
+        ...(ccList.length > 0
+          ? { ccRecipients: ccList.map(address => ({ emailAddress: { address } })) }
+          : {}),
         ...(bccList.length > 0
           ? { bccRecipients: bccList.map(address => ({ emailAddress: { address } })) }
           : {}),
@@ -358,6 +379,7 @@ class EmailService {
         provider: cfg.provider,
         sender: cfg.sender,
         to: toList,
+        cc: ccList,
         bcc: bccList,
         subject: payload.message.subject,
         attachmentsCount: graphAttachments.length,
@@ -475,6 +497,7 @@ class EmailService {
           code: 'EMAIL_EMPTY_HTML',
           reason: 'No se generó contenido HTML oficial para convertir a PDF.',
           to: cfg.mecdTo,
+          cc: cfg.mecdCc,
           bcc: cfg.mecdBcc,
           fileName: safePdfFileName
         };
@@ -489,6 +512,7 @@ class EmailService {
 
       const sendResult = await EmailService.sendMail({
         to: cfg.mecdTo,
+        cc: cfg.mecdCc,
         bcc: cfg.mecdBcc,
         subject,
         htmlBody,
@@ -501,8 +525,10 @@ class EmailService {
         ]
       });
 
+      const ccLabel = sendResult.cc.length > 0 ? ` (CC: ${sendResult.cc.join(', ')})` : '';
+      const bccLabel = sendResult.bcc.length > 0 ? ` (CCO: ${sendResult.bcc.join(', ')})` : '';
       console.log(
-        `\x1b[32m✔ [EMAIL MECD OK]\x1b[0m Registro #${encabezadoId} (${noVuelo}) enviado desde ${cfg.sender} a ${sendResult.to.join(', ')} (CCO: ${sendResult.bcc.join(', ')}) | PDF (${pdfResult.engine}, ${(pdfResult.sizeBytes / 1024).toFixed(1)} KB): ${pdfResult.fileName}`
+        `\x1b[32m✔ [EMAIL MECD OK]\x1b[0m Registro #${encabezadoId} (${noVuelo}) enviado desde ${cfg.sender} a ${sendResult.to.join(', ')}${ccLabel}${bccLabel} | PDF (${pdfResult.engine}, ${(pdfResult.sizeBytes / 1024).toFixed(1)} KB): ${pdfResult.fileName}`
       );
 
       return {
@@ -523,6 +549,7 @@ class EmailService {
         code,
         error: err.message,
         to: cfg.mecdTo,
+        cc: cfg.mecdCc,
         bcc: cfg.mecdBcc,
         fileName: safePdfFileName
       };

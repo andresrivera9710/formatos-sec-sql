@@ -564,7 +564,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const emailInfo = json.email || null;
       let mensajeGuardado = json.mensaje || json.message || 'Formato de Equipajes en Mal Estado guardado correctamente.';
       if (emailInfo?.sent) {
-        const dest = Array.isArray(emailInfo.to) && emailInfo.to.length > 0 ? emailInfo.to.join(', ') : 'jefaturacco@laats.net';
+        const dest = Array.isArray(emailInfo.to) && emailInfo.to.length > 0
+          ? emailInfo.to.join(', ')
+          : 'jefaturacco@laats.net, operacionesgua1@laats.net';
         mensajeGuardado += ` Además, se envió el documento oficial en PDF a ${dest}.`;
       } else if (emailInfo && !emailInfo.sent && !emailInfo.skipped) {
         console.warn('[MECD EMAIL WARNING]', emailInfo.code, emailInfo.error);

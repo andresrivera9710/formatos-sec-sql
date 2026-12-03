@@ -13,7 +13,7 @@
   }
 
   const observacionInicial = comp.Observacion ? String(comp.Observacion).trim() : '';
-  const isAmxER = Boolean(formato && formato.id === 'amx-er');
+  const isAmxER = Boolean(formato && (formato.id === 'amx-er' || formato.id === 'ac-er'));
   const nombreCompletoSesion = (user && (user.nombreCompleto || user.usuario))
     ? String(user.nombreCompleto || user.usuario).trim()
     : '';

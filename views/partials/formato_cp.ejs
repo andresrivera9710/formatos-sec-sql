@@ -1,11 +1,13 @@
 <% const comp=(cpState && cpState.complemento) ? cpState.complemento : null; const initialRegistros=(cpState &&
   Array.isArray(cpState.detalles)) ? cpState.detalles : []; const isAmxCP=Boolean(formato && formato.id==='amx-cp' );
   const isDeltaCP=Boolean(formato && formato.id==='dl-cp' ); const isArajetCP=Boolean(formato && formato.id==='ara-cp'
-  ); const isUpperCP=isAmxCP || isDeltaCP || isArajetCP; const defaultEmpresasCP=isAmxCP ? ['ODA', 'ODA (Combustible)'
+  ); const isAirCanadaCP=Boolean(formato && formato.id==='ac-cp' ); const isUpperCP=isAmxCP || isDeltaCP || isArajetCP
+  || isAirCanadaCP; const defaultEmpresasCP=isAmxCP ? ['ODA', 'ODA (Combustible)'
   , 'AEROEXPRESS' , 'OIRSA' , 'AEROMEXICO' , 'LAATS' , 'OTROS' ] : (isDeltaCP ? ['LAATS', 'DELTA' , 'SAG' , 'ODA'
   , 'GODARD' , 'OIRSA' , 'DGAC (Operaciones)' , 'OTROS' ] : (isArajetCP ? ['LAATS', 'GODARD(Cocinas)'
-  , 'ODA (Combustible)' , 'OIRSA' , 'DGAC (Operaciones)' , 'OTROS' ] : [ 'LAATS' , 'GODARD(Cocinas)'
-  , 'ODA (Combustible)' , 'OIRSA' , 'DGAC (Operaciones)' , 'AEROEXPRESS' , 'AEROMEXICO' , 'OTROS...' ])); const
+  , 'ODA (Combustible)' , 'OIRSA' , 'DGAC (Operaciones)' , 'OTROS' ] : (isAirCanadaCP ? ['LAATS', 'AIR CANADA'
+  , 'GODARD(Cocinas)' , 'ODA (Combustible)' , 'OIRSA' , 'DGAC (Operaciones)' , 'OTROS' ] : [ 'LAATS' , 'GODARD(Cocinas)'
+  , 'ODA (Combustible)' , 'OIRSA' , 'DGAC (Operaciones)' , 'AEROEXPRESS' , 'AEROMEXICO' , 'OTROS...' ]))); const
   empresasCP=(cpState && Array.isArray(cpState.empresas)) ? cpState.empresas : defaultEmpresasCP; const
   extractHHMM=(val)=> {
   if (!val) return '';

@@ -347,7 +347,9 @@ class FormatoValidationService {
     const isDeltaER = fmtIdLower === 'dl-er';
     const isAmxER = fmtIdLower === 'amx-er';
     const isAraER = fmtIdLower === 'ara-er';
-    const erAirlineLabel = isAmxER ? 'AMX' : (isAraER ? 'ARAJET' : (isDeltaER ? 'DL' : 'Aerolínea'));
+    const isAcER = fmtIdLower === 'ac-er';
+    const lockAgenteSesionER = isAmxER || isAcER;
+    const erAirlineLabel = isAmxER ? 'AMX' : (isAraER ? 'ARAJET' : (isDeltaER ? 'DL' : (isAcER ? 'AC' : 'Aerolínea')));
 
     // Normalizar campos por fila antes de pasar al validador de esquema
     const agSegRule = rowRules.find(r => r.field === 'AgenteSeguridad');
@@ -365,7 +367,7 @@ class FormatoValidationService {
         Destino: String(r?.Destino ?? '').trim(),
         HoraRevision: horaNorm,
         AgenteAVSEC: String(r?.AgenteAVSEC ?? r?.Avsec ?? '').trim(),
-        AgenteSeguridad: isAmxER
+        AgenteSeguridad: lockAgenteSesionER
           ? nombreAgenteSesion
           : String(r?.AgenteSeguridad ?? r?.Seguridad ?? r?.CreadoPor ?? '').trim()
       };
@@ -696,7 +698,7 @@ class FormatoValidationService {
     const tiaPilotoCoc = String(cec.tiaPilotoCocinas || '').trim();
     const tiaAyudCoc = String(cec.tiaAyudanteCocinas || '').trim();
 
-    const isNumericTiaCEC = fmtCecLower === 'amx-cec' || fmtCecLower === 'ara-cec' || isDeltaCEC;
+    const isNumericTiaCEC = fmtCecLower === 'amx-cec' || fmtCecLower === 'ara-cec' || fmtCecLower === 'ac-cec' || isDeltaCEC;
     if (isNumericTiaCEC) {
       headerRules.push(
         { field: 'tiaOirsa', label: 'TIA (OIRSA)', type: 'string', required: false, maxLength: 50, pattern: /^\d+$/, patternMessage: 'debe contener únicamente valores numéricos (0-9).' },
@@ -913,12 +915,15 @@ class FormatoValidationService {
     const isAmxCP = fmtCpLower === 'amx-cp';
     const isDeltaCP = fmtCpLower === 'dl-cp';
     const isArajetCP = fmtCpLower === 'ara-cp';
-    const isUpperCP = isAmxCP || isDeltaCP || isArajetCP;
+    const isAirCanadaCP = fmtCpLower === 'ac-cp';
+    const isUpperCP = isAmxCP || isDeltaCP || isArajetCP || isAirCanadaCP;
     const empresasFijasCP = new Set(isDeltaCP
       ? ['LAATS', 'DELTA', 'SAG', 'ODA', 'GODARD', 'OIRSA', 'DGAC (Operaciones)']
       : (isArajetCP
         ? ['LAATS', 'GODARD(Cocinas)', 'ODA (Combustible)', 'OIRSA', 'DGAC (Operaciones)']
-        : ['ODA', 'ODA (Combustible)', 'AEROEXPRESS', 'OIRSA', 'AEROMEXICO', 'LAATS']));
+        : (isAirCanadaCP
+          ? ['LAATS', 'AIR CANADA', 'GODARD(Cocinas)', 'ODA (Combustible)', 'OIRSA', 'DGAC (Operaciones)']
+          : ['ODA', 'ODA (Combustible)', 'AEROEXPRESS', 'OIRSA', 'AEROMEXICO', 'LAATS'])));
 
     const filasPersonas = registrosRaw.map(r => {
       const rawNombre = String(r?.Nombre || '').trim();

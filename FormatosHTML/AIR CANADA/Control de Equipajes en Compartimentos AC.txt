@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang='es'>
+
 <head>
     <meta charset='UTF-8'>
     <title>CONTROL DE EQUIPAJES EN COMPARTIMENTOS - AIR CANADA</title>
@@ -12,46 +13,45 @@
         body {
             margin: 0;
             padding: 0;
-            background-color: #525659;
+            background-color: #ffffff;
             font-family: Arial, sans-serif;
             display: flex;
             justify-content: center;
-            color: #000;
+            color: #000000;
         }
 
         .page {
-            background-color: white;
+            background-color: #ffffff;
             width: 210mm;
             min-height: 297mm;
             height: auto;
             padding: 5mm;
             margin: 10mm auto;
-            box-shadow: 0 0 10px rgba(0,0,0,0.5);
         }
 
         .inner-frame {
             border: 2px solid black;
-            padding: 3mm 8mm 5mm 8mm;
+            padding: 0mm 8mm 6mm 8mm;
             min-height: 287mm;
             height: auto;
             display: flex;
             flex-direction: column;
         }
 
-        /* ENCABEZADO Y LOGO MÁS GRANDE */
         .header {
             display: flex;
             align-items: center;
             justify-content: flex-start;
-            height: 25mm;
-            margin-bottom: 2mm;
+            margin-top: 3mm;
+            margin-bottom: 3mm;
         }
 
         .logo {
-            height: 24mm; 
-            max-width: 85mm;
+            height: 15mm;
             width: auto;
+            max-width: 100%;
             object-fit: contain;
+            display: block;
         }
 
         .title-container {
@@ -62,7 +62,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-bottom: 2.5mm;
+            margin-top: 0;
+            margin-bottom: 3mm;
         }
 
         .title-text {
@@ -77,14 +78,14 @@
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 1.5mm 10mm;
-            margin-bottom: 2.5mm;
+            margin-bottom: 3mm;
         }
 
         .info-item {
             display: flex;
             align-items: flex-end;
             font-size: 9.5pt;
-            height: 4.5mm;
+            min-height: 4.5mm;
         }
 
         .info-label {
@@ -99,7 +100,8 @@
             padding-left: 5px;
             font-weight: bold;
             font-size: 9.5pt;
-            height: 100%;
+            min-height: 4.5mm;
+            word-break: break-word;
         }
 
         .section-header {
@@ -110,7 +112,7 @@
             display: flex;
             align-items: flex-end;
         }
-        
+
         .section-header .line {
             border-bottom: 1px solid black;
             width: 50mm;
@@ -120,7 +122,7 @@
         }
 
         .table-container {
-            margin-bottom: 2.5mm;
+            margin-bottom: 3mm;
         }
 
         table {
@@ -129,7 +131,8 @@
             font-size: 8.5pt;
         }
 
-        th, td {
+        th,
+        td {
             border: 1px solid black;
             text-align: center;
             height: 5mm;
@@ -147,8 +150,8 @@
             font-weight: bold;
             display: flex;
             flex-direction: column;
-            gap: 2.5mm;
-            padding-top: 1mm;
+            gap: 3mm;
+            padding-top: 2mm;
         }
 
         .tiempos-row {
@@ -163,17 +166,27 @@
             margin-left: 2mm;
             font-weight: normal;
         }
-        
+
+        @page {
+            size: A4 portrait;
+            margin: 5mm;
+        }
+
         @media print {
-            body { 
-                background: none; 
-                padding: 0;
+            body {
+                background: #ffffff;
             }
-            .page { 
-                margin: 0; 
-                box-shadow: none; 
+
+            .page {
+                margin: 0;
+                padding: 0;
                 width: 100%;
-                height: 100vh;
+                min-height: auto;
+                box-shadow: none;
+            }
+
+            .inner-frame {
+                min-height: 277mm;
             }
         }
     </style>
@@ -182,10 +195,9 @@
 <body>
     <div class='page'>
         <div class='inner-frame'>
-            
-            <!-- ENCABEZADO LOGO AIR CANADA -->
+
             <div class='header'>
-                <img src='data:image/png;base64, @{variables('varLogoAirCanada')}' alt='Logo Air Canada' class='logo'>
+                <img src='data:image/png;base64,@{variables('varLogoAirCanada')}' alt='Logo Air Canada' class='logo'>
             </div>
 
             <div class='title-container'>
@@ -193,28 +205,50 @@
             </div>
 
             <div class='info-section'>
-                <div class='info-item'><span class='info-label'>HORA (INICIA PUESTO):</span><div class='info-line'>@{body('Parse_JSON_27')?['HoraIniciaPuesto']}</div></div>
-                <div class='info-item'><span class='info-label'>SUPERVISOR:</span><div class='info-line'>@{body('Parse_JSON_27')?['Supervisor']}</div></div>
-                
-                <div class='info-item'><span class='info-label'>FECHA:</span><div class='info-line'>@{body('Parse_JSON_27')?['Fecha']}</div></div>
-                <div class='info-item'><span class='info-label'>AGENTE:</span><div class='info-line'>@{body('Parse_JSON_27')?['Agente']}</div></div>
-                
-                <div class='info-item'><span class='info-label'>VUELO:</span><div class='info-line'>@{body('Parse_JSON_27')?['Vuelo']}</div></div>
-                <div class='info-item'><span class='info-label'>MATRICULA:</span><div class='info-line'>@{body('Parse_JSON_27')?['Matricula']}</div></div>
-                
-                <div class='info-item'><span class='info-label'>COMPARTIMENTO No.</span><div class='info-line'>@{body('Parse_JSON_27')?['CompartimentoNo']}</div></div>
-                <div class='info-item'><span class='info-label'>PUERTA No.:</span><div class='info-line'>@{body('Parse_JSON_27')?['PuertaNo']}</div></div>
-                
-                <div class='info-item' style='margin-top:1.5mm;'><span class='info-label' style='margin-left: 10mm;'>COMP. ABIERTO</span><div class='info-line'>@{body('Parse_JSON_27')?['CompAbierto']}</div></div>
-                <div class='info-item' style='margin-top:1.5mm;'><span class='info-label' style='margin-left: 10mm;'>COMP. CERRADO:</span><div class='info-line'>@{body('Parse_JSON_27')?['CompCerrado']}</div></div>
+                <div class='info-item'><span class='info-label'>HORA (INICIA PUESTO):</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['HoraIniciaPuesto']}</div>
+                </div>
+                <div class='info-item'><span class='info-label'>SUPERVISOR:</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['Supervisor']}</div>
+                </div>
+
+                <div class='info-item'><span class='info-label'>FECHA:</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['Fecha']}</div>
+                </div>
+                <div class='info-item'><span class='info-label'>AGENTE:</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['Agente']}</div>
+                </div>
+
+                <div class='info-item'><span class='info-label'>VUELO:</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['Vuelo']}</div>
+                </div>
+                <div class='info-item'><span class='info-label'>MATRICULA:</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['Matricula']}</div>
+                </div>
+
+                <div class='info-item'><span class='info-label'>COMPARTIMENTO No.</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['CompartimentoNo']}</div>
+                </div>
+                <div class='info-item'><span class='info-label'>PUERTA No.:</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['PuertaNo']}</div>
+                </div>
+
+                <div class='info-item' style='margin-top:1.5mm;'><span class='info-label'
+                        style='margin-left: 10mm;'>COMP. ABIERTO</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['CompAbierto']}</div>
+                </div>
+                <div class='info-item' style='margin-top:1.5mm;'><span class='info-label'
+                        style='margin-left: 10mm;'>COMP. CERRADO:</span>
+                    <div class='info-line'>@{body('Parse_JSON_27')?['CompCerrado']}</div>
+                </div>
             </div>
-            
+
             <!-- SECCION EMBARQUE -->
             <div class='section-header'>
                 EMBARQUE, No. VUELO: <div class='line'>@{body('Parse_JSON_27')?['VueloEmbarque']}</div>
             </div>
             <div class='table-container'>
-                <!-- Inyectamos Tabla Embarque -->
+                <!-- Inyectamos Tabla Embarque (10x10 con el Total a la derecha) -->
                 @{body('Parse_JSON_27')?['TablaEmbarqueHTML']}
             </div>
 
@@ -229,7 +263,7 @@
 
             <!-- SECCION PERSONAL EN PLATAFORMA Y TIEMPOS -->
             <div class='bottom-section'>
-                
+
                 <div class='personal-section'>
                     <!-- Inyectamos Tabla Personal -->
                     @{body('Parse_JSON_27')?['TablaPersonalHTML']}
@@ -237,12 +271,20 @@
 
                 <div class='tiempos-box'>
                     <div>DESEMBARQUE</div>
-                    <div class='tiempos-row'><span class='info-label' style='font-weight:normal;'>INICIO:</span><div class='tiempos-line'>@{body('Parse_JSON_27')?['DesembarqueInicio']}</div></div>
-                    <div class='tiempos-row'><span class='info-label' style='font-weight:normal;'>FIN:</span><div class='tiempos-line'>@{body('Parse_JSON_27')?['DesembarqueFin']}</div></div>
-                    
+                    <div class='tiempos-row'><span class='info-label' style='font-weight:normal;'>INICIO:</span>
+                        <div class='tiempos-line'>@{body('Parse_JSON_27')?['DesembarqueInicio']}</div>
+                    </div>
+                    <div class='tiempos-row'><span class='info-label' style='font-weight:normal;'>FIN:</span>
+                        <div class='tiempos-line'>@{body('Parse_JSON_27')?['DesembarqueFin']}</div>
+                    </div>
+
                     <div style='margin-top: 1mm;'>EMBARQUE</div>
-                    <div class='tiempos-row'><span class='info-label' style='font-weight:normal;'>INICIO:</span><div class='tiempos-line'>@{body('Parse_JSON_27')?['EmbarqueInicio']}</div></div>
-                    <div class='tiempos-row'><span class='info-label' style='font-weight:normal;'>FIN:</span><div class='tiempos-line'>@{body('Parse_JSON_27')?['EmbarqueFin']}</div></div>
+                    <div class='tiempos-row'><span class='info-label' style='font-weight:normal;'>INICIO:</span>
+                        <div class='tiempos-line'>@{body('Parse_JSON_27')?['EmbarqueInicio']}</div>
+                    </div>
+                    <div class='tiempos-row'><span class='info-label' style='font-weight:normal;'>FIN:</span>
+                        <div class='tiempos-line'>@{body('Parse_JSON_27')?['EmbarqueFin']}</div>
+                    </div>
                 </div>
 
             </div>
@@ -250,11 +292,14 @@
             <!-- OBSERVACIONES DINÁMICAS -->
             <div style="margin-top: 2mm;">
                 <div style="font-weight: bold; font-size: 10pt; margin-bottom: 2mm;">OBSERVACIONES:</div>
-                <div style="font-size: 9.5pt; border-bottom: 1px solid black; min-height: 5mm; margin-bottom: 3mm; padding-bottom: 2px;">@{body('Parse_JSON_27')?['Observaciones']}</div>
+                <div
+                    style="font-size: 9.5pt; border-bottom: 1px solid black; min-height: 5mm; margin-bottom: 3mm; padding-bottom: 2px; line-height: 1.35; white-space: pre-line; word-break: break-word;">
+                    @{body('Parse_JSON_27')?['Observaciones']}</div>
                 <div style="border-bottom: 1px solid black; height: 5mm;"></div>
             </div>
-            
+
         </div>
     </div>
 </body>
+
 </html>

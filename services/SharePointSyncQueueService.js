@@ -338,7 +338,8 @@ class SharePointSyncQueueService {
   }
 
   /**
-   * Consulta registros en dbo.ListaFormatosSECView para trazabilidad operativa.
+   * Consulta registros pendientes en dbo.ListaFormatosSECView
+   * (la vista expone únicamente EstadoSync IN (N'PENDIENTE_MATRICULA', N'PENDIENTE_REINTENTO')).
    */
   static async consultarCola({ itinerarioId = null, estado = null, soloListos = false, top = 50 } = {}) {
     const limit = Math.min(Math.max(parseInt(top, 10) || 50, 1), 200);
